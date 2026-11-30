@@ -27,6 +27,7 @@ Leave this window open while you play.
 """
 
 import asyncio
+import ctypes
 import json
 import mimetypes
 import os
@@ -38,14 +39,28 @@ import urllib.request
 import webbrowser
 from pathlib import Path
 
-import pystray
+# A windowed build (console=False in PBTracker.spec) has no console at
+# all. On PyInstaller < 6 that left sys.stdout/stderr as None, crashing
+# the first bare print() (this app's whole logging mechanism); 6.x
+# instead silently discards writes to a null stream, which no longer
+# crashes but also throws every diagnostic away. GetConsoleWindow()==0
+# is the actual OS-level "no console attached" check, independent of
+# either behavior - redirect both streams to a log file next to the exe
+# before anything else (including imports below) gets a chance to
+# print. Plain `python server.py` and console=True dev builds have a
+# real console window, so this is a no-op for them.
+if getattr(sys, "frozen", False) and ctypes.windll.kernel32.GetConsoleWindow() == 0:
+    _log_file = open(Path(sys.executable).parent / "server.log", "w", buffering=1, encoding="utf-8")
+    sys.stdout = _log_file
+    sys.stderr = _log_file
+
 import websockets
-from PIL import Image
 from websockets.asyncio.server import serve
 from websockets.datastructures import Headers
 from websockets.http11 import Response
 
 import mossranking
+import tray_icon
 
 try:
     import game_reader
@@ -65,10 +80,18 @@ HOST = "localhost"
 PORT = 4226
 WS_PATH = "/ws"
 
+# Lets a second launch of the exe act as a close button, same as the
+# tray icon's own Quit - without this, starting a second copy while one
+# is already running just fails with a "port already in use" error
+# instead of doing anything useful.
+MUTEX_NAME = "PBTrackerSingleInstanceMutex"
+QUIT_EVENT_NAME = "PBTrackerQuitEvent"
+ERROR_ALREADY_EXISTS = 183
+
 # Bumped on every tagged GitHub release - the single source of truth both
 # for what's shown next to the dashboard's own title and for what
 # "CheckForUpdate" compares against the latest release tag.
-VERSION = "1.5.1"
+VERSION = "1.5.2"
 GITHUB_REPO = "groomp/spelunky-pb-tracker"
 GITHUB_LATEST_RELEASE_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 GITHUB_USER_AGENT = "PBTracker-UpdateCheck"
@@ -694,7 +717,7 @@ async def main(started_event):
 
 def run_server_thread(started_event, error_holder):
     """Runs the asyncio server on a background thread so the main thread is
-    free to run the tray icon's own event/message loop instead - pystray
+    free to run the tray icon's own event/message loop instead - Win32
     needs the main thread for that on Windows."""
     try:
         asyncio.run(main(started_event))
@@ -708,46 +731,46 @@ def run_server_thread(started_event, error_holder):
         started_event.set()
 
 
-def load_tray_image():
-    ico_path = BUNDLE_DIR / "frog.ico"
-    if ico_path.exists():
-        return Image.open(ico_path)
-    # Fallback so a missing icon file can't take down the tray icon too -
-    # a plain colored square still tells you at a glance that it's running.
-    return Image.new("RGB", (64, 64), color=(204, 98, 29))
+def request_quit():
+    """Hard-exits the whole process - called from tray_icon's own
+    on_exit (tray Quit, the taskbar window's "Close window", or Alt+F4
+    while it's focused) and from the watcher thread below when a second
+    launch of the exe signals this one to quit instead of erroring out
+    on the port already being in use. os._exit (not sys.exit) because
+    the server thread is a daemon with no clean-shutdown hook wired up
+    (just an infinite relay loop), and because this needs to work
+    unconditionally regardless of which thread calls it."""
+    os._exit(0)
 
 
-def run_tray_icon():
-    url = f"http://{HOST}:{PORT}"
-
-    def open_dashboard(icon, item):
-        try:
-            webbrowser.open(url)
-        except Exception:
-            pass
-
-    def quit_app(icon, item):
-        icon.stop()
-        # The server thread is a daemon with no clean-shutdown hook wired
-        # up (just an infinite relay loop) - a hard exit is the simplest
-        # reliable way to actually close the window on Quit.
-        import os
-        os._exit(0)
-
-    icon = pystray.Icon(
-        "PBTracker",
-        load_tray_image(),
-        "PB Tracker - running",
-        menu=pystray.Menu(
-            pystray.MenuItem("Open Dashboard", open_dashboard, default=True),
-            pystray.Menu.SEPARATOR,
-            pystray.MenuItem("Quit", quit_app),
-        ),
-    )
-    icon.run()
+def open_dashboard():
+    try:
+        webbrowser.open(f"http://{HOST}:{PORT}")
+    except Exception:
+        pass
 
 
 if __name__ == "__main__":
+    k32 = ctypes.windll.kernel32
+    k32.CreateMutexW(None, False, MUTEX_NAME)
+    if k32.GetLastError() == ERROR_ALREADY_EXISTS:
+        # Already running - signal it to quit (same as its own tray
+        # icon's Quit) and exit immediately, instead of going on to bind
+        # the port a second time and hitting "address already in use".
+        quit_event = k32.OpenEventW(0x2, False, QUIT_EVENT_NAME)  # EVENT_MODIFY_STATE
+        if quit_event:
+            k32.SetEvent(quit_event)
+            k32.CloseHandle(quit_event)
+        sys.exit(0)
+
+    quit_event = k32.CreateEventW(None, True, False, QUIT_EVENT_NAME)
+
+    def _watch_quit_event():
+        k32.WaitForSingleObject(quit_event, 0xFFFFFFFF)
+        request_quit()
+
+    threading.Thread(target=_watch_quit_event, daemon=True).start()
+
     started_event = threading.Event()
     error_holder = {}
     server_thread = threading.Thread(
@@ -758,21 +781,32 @@ if __name__ == "__main__":
 
     if error_holder:
         e = error_holder["error"]
-        # The window must never just vanish on error - always show why and
-        # wait for a keypress, so a double-clicked .exe doesn't flash shut
-        # before anyone can read what went wrong.
+        # No console to print a lingering error into anymore - show a
+        # native message box instead, so a double-clicked .exe that fails
+        # to start still tells the user why instead of just vanishing.
         if error_holder["kind"] == "os":
-            print(f"\nCouldn't start: {e}")
+            msg = f"Couldn't start: {e}"
             if e.errno in (10048, 98) or "already in use" in str(e).lower() or "usage" in str(e).lower():
-                print(
-                    f"Something is already using port {PORT} - is the PB tracker "
+                msg += (
+                    f"\n\nSomething is already using port {PORT} - is the PB tracker "
                     "already running (check for another window, or a tray icon)?"
                 )
         else:
-            print(f"\nUnexpected error: {e}")
-        input("\nPress Enter to close...")
+            msg = f"Unexpected error: {e}"
+        print(msg)  # still goes to server.log
+        try:
+            MB_ICONERROR = 0x10
+            ctypes.windll.user32.MessageBoxW(None, msg, "PB Tracker", MB_ICONERROR)
+        except Exception:
+            pass
     else:
         try:
-            run_tray_icon()
+            tray_icon.run(
+                str(BUNDLE_DIR / "frog.ico"),
+                "PB Tracker - running",
+                "PB Tracker",
+                open_dashboard,
+                request_quit,
+            )
         except KeyboardInterrupt:
             pass
