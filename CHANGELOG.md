@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-06 - v1.6.0
+
+- Updated the WR splits to include new Any%, and brand new Worm Entry IL. Remember to refresh and load splits!
+- New Optional Worm Entry IL splits added to all Max speedruns - remember to manually add it to all your PBs!
+- New Manual Shop Tracker - keep count of your teleporter and no teleporter type shops throughout a session
+- Fix: refreshing WRs now correctly removes the splits from previous WRs
+
 ## 2026-11-19 - v1.5.1
 
 - Enable Animations? now correctly includes the category wiggle
