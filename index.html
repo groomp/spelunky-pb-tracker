@@ -5895,11 +5895,17 @@
   });
 
   // "Customize" buttons (OBS Preview/LiveSplit Style Splitting/Personal
-  // Use Only Link) each just reveal their own very next element - the
-  // less-essential checkboxes for that section - rather than needing a
-  // named handler per section.
+  // Use Only Link) each just reveal their own panel - normally the very
+  // next element, but Manual Shop Tracker's own button has the "New"
+  // badge span sitting in between (see new-badge), so this walks forward
+  // to the first actual .customize-body instead of assuming it's always
+  // the immediate sibling.
   document.querySelectorAll(".customize-toggle").forEach((btn) => {
-    btn.addEventListener("click", () => btn.nextElementSibling.classList.toggle("hidden"));
+    let body = btn.nextElementSibling;
+    while (body && !body.classList.contains("customize-body")) {
+      body = body.nextElementSibling;
+    }
+    if (body) btn.addEventListener("click", () => body.classList.toggle("hidden"));
   });
 
   // Re-scrapes mossranking.com/spelunky-hd/cats for every category's
