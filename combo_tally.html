@@ -1,0 +1,546 @@
+<title>Combo Tally</title>
+<style>
+  /* layout: four stacked rows, icons left, count right, transparent ground for OBS compositing */
+  :root {
+    --ink: #ffffff;
+    --shadow: rgba(0,0,0,0.85);
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    height: 100%;
+    margin: 0;
+    background: transparent;
+  }
+  body {
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-start;
+    padding: 20px max(20px, env(safe-area-inset-right, 0px)) 20px max(20px, env(safe-area-inset-left, 0px));
+    font-family: "Space Grotesk", "Segoe UI", sans-serif;
+  }
+
+  .board {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  /* .row.hidden (two classes) beats .row's own display:flex (one class)
+     regardless of source order - needed since applyShopComboMode toggles
+     this on the same elements that already carry .row. */
+  .row.hidden {
+    display: none;
+  }
+  .icons {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    /* Fixed to the widest row (3 icons: jetpack+teleporter+compass, 40px
+       each + 2 gaps) so the colon/count column lines up at the same x
+       across every row, whether it holds 1-3 icons or a text label
+       (RUNS/WINS) - "try aligning the totals". */
+    width: 132px;
+    flex-shrink: 0;
+  }
+  .icons img {
+    width: 40px;
+    height: 40px;
+    object-fit: contain;
+    filter: drop-shadow(0 0 3px var(--shadow)) drop-shadow(0 2px 2px var(--shadow));
+    display: block;
+  }
+
+  .colon {
+    font-size: 26px;
+    font-weight: 700;
+    color: var(--ink);
+    text-shadow: 0 0 4px var(--shadow), 0 2px 2px var(--shadow);
+    line-height: 1;
+  }
+
+  .count {
+    font-size: 30px;
+    font-weight: 700;
+    color: var(--ink);
+    text-shadow: 0 0 4px var(--shadow), 0 2px 2px var(--shadow);
+    font-variant-numeric: tabular-nums;
+    min-width: 1.2ch;
+    line-height: 1;
+  }
+
+  .label {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--ink);
+    text-shadow: 0 0 3px var(--shadow), 0 2px 2px var(--shadow);
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+
+  /* "runs since last jp tp compass" reuses the same icons as the plain
+     combo-count row below it, so a text caption is what tells the two
+     apart - stacked above the icons rather than squeezed in beside them,
+     since the icons already fill .icons' own fixed 132px (same width the
+     RUN#/WINS text labels use) and widening it just for this row would
+     knock its colon/count out of line with every other row. */
+  .icons-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .mini-label {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink);
+    text-shadow: 0 0 3px var(--shadow), 0 2px 2px var(--shadow);
+    letter-spacing: 0.06em;
+    opacity: 0.85;
+    white-space: nowrap;
+  }
+  /* Lines the colon/count up with the icon line specifically, not the
+     midpoint of the caption+icons block (.row's own align-items: center
+     would otherwise nudge them up toward the caption). */
+  .jtc-runs-since-row {
+    align-items: flex-end;
+  }
+  /* Smaller than every other row's 40px icons - this row already has a
+     text caption doing the identifying work, so full-size sprites here
+     just competed with it instead of adding anything. .icons' own fixed
+     132px width (set above) is untouched, so colon/count stay aligned
+     with every other row regardless. */
+  .jtc-runs-since-row .icons img {
+    width: 26px;
+    height: 26px;
+  }
+  /* "several options on how to call this... trifecta, god shop" - an
+     alternate text name for the combo, shown instead of (never beside)
+     the icons - see applyJtcRunsSinceLabel. Sized between .mini-label
+     and the big RUN#/WINS .label, since it's standing in for the small
+     icon row specifically, not the caption above it. */
+  .jtc-text-label {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--ink);
+    text-shadow: 0 0 3px var(--shadow), 0 2px 2px var(--shadow);
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+</style>
+
+<div class="board" id="board">
+  <div class="row" data-key="run_total">
+    <div class="icons"><span class="label">RUN#</span></div>
+    <span class="colon">:</span>
+    <span class="count">0</span>
+  </div>
+  <div class="row" data-key="wins">
+    <div class="icons"><span class="label">WINS</span></div>
+    <span class="colon">:</span>
+    <span class="count">0</span>
+  </div>
+  <div class="row jtc-runs-since-row" data-key="jtc_runs_since">
+    <div class="icons-stack">
+      <span class="mini-label">RUNS SINCE</span>
+      <div class="icons" id="jtcRunsSinceIcons">
+        <img src="combo_jetpack.png" alt="Jetpack">
+        <img src="combo_teleporter.png" alt="Teleporter" data-combo-slot="variable">
+        <img src="combo_compass.png" alt="Compass">
+      </div>
+      <span class="jtc-text-label" id="jtcRunsSinceText" style="display:none;"></span>
+    </div>
+    <span class="colon">:</span>
+    <span class="count">0</span>
+  </div>
+  <div class="row shop-mode-teleporter" data-key="teleporter">
+    <div class="icons"><img src="combo_teleporter.png" alt="Teleporter"></div>
+    <span class="colon">:</span>
+    <span class="count">0</span>
+  </div>
+  <div class="row shop-mode-teleporter" data-key="teleporter_compass">
+    <div class="icons">
+      <img src="combo_teleporter.png" alt="Teleporter">
+      <img src="combo_compass.png" alt="Compass">
+    </div>
+    <span class="colon">:</span>
+    <span class="count">0</span>
+  </div>
+  <div class="row shop-mode-teleporter" data-key="jetpack_teleporter">
+    <div class="icons">
+      <img src="combo_jetpack.png" alt="Jetpack">
+      <img src="combo_teleporter.png" alt="Teleporter">
+    </div>
+    <span class="colon">:</span>
+    <span class="count">0</span>
+  </div>
+  <div class="row shop-mode-teleporter" data-key="jetpack_teleporter_compass">
+    <div class="icons">
+      <img src="combo_jetpack.png" alt="Jetpack">
+      <img src="combo_teleporter.png" alt="Teleporter">
+      <img src="combo_compass.png" alt="Compass">
+    </div>
+    <span class="colon">:</span>
+    <span class="count">0</span>
+  </div>
+  <!-- "No Teleporter" shop mode (request: "add a new option for manual
+       shop tracker, that lets you choose between teleporter / no
+       teleporter shops") - shown instead of the .shop-mode-teleporter
+       rows above when combo_overlay_settings.shop_combo_mode is
+       "no_teleporter" (see applyShopComboMode below). -->
+  <div class="row shop-mode-no-teleporter hidden" data-key="jetpack">
+    <div class="icons"><img src="combo_jetpack.png" alt="Jetpack"></div>
+    <span class="colon">:</span>
+    <span class="count">0</span>
+  </div>
+  <div class="row shop-mode-no-teleporter hidden" data-key="jetpack_mattock">
+    <div class="icons">
+      <img src="combo_jetpack.png" alt="Jetpack">
+      <img src="combo_mattock.png" alt="Mattock">
+    </div>
+    <span class="colon">:</span>
+    <span class="count">0</span>
+  </div>
+  <div class="row shop-mode-no-teleporter hidden" data-key="jetpack_mattock_compass">
+    <div class="icons">
+      <img src="combo_jetpack.png" alt="Jetpack">
+      <img src="combo_mattock.png" alt="Mattock">
+      <img src="combo_compass.png" alt="Compass">
+    </div>
+    <span class="colon">:</span>
+    <span class="count">0</span>
+  </div>
+</div>
+
+<script>
+(function () {
+  // Request: "remove all other controls and text like the clicks" - this
+  // page is now purely a display. Every count change (combo bumps AND the
+  // run total) arrives over the websocket below: combo bumps come from
+  // the server's own global hotkeys (registered/edited from the
+  // dashboard's Shop Counter Hotkeys section, see server.py's
+  // COMBO_ACTION_TARGETS/_apply_combo_hotkeys - real OS-level hotkeys, so
+  // they fire even while this page/OBS isn't focused at all), and
+  // run_total comes from HD Toolbox's Run Tracker feed. Nothing here
+  // reads mouse or keyboard input directly any more.
+  var STORAGE_KEY = "comboTallyCounts";
+  // Persisted (not just an in-memory var) so a reset that happened while
+  // this page was reloaded/closed - the exact gap that let the board get
+  // stuck above 275 even once live-watching worked - is still caught the
+  // next time any "runs" value arrives, by comparing it against the last
+  // one actually seen, not just "whatever's showing right now".
+  var LAST_HD_TOOLBOX_RUNS_KEY = "comboTallyLastHdToolboxRuns";
+  var RUN_TOTAL_KEY = "run_total";
+  var WINS_KEY = "wins";
+  var JTC_RUNS_SINCE_KEY = "jtc_runs_since";
+  var JETPACK_TELEPORTER_COMPASS_KEY = "jetpack_teleporter_compass";
+  var JETPACK_MATTOCK_COMPASS_KEY = "jetpack_mattock_compass";
+  var AUTO_ONLY_KEYS = [RUN_TOTAL_KEY, WINS_KEY, JTC_RUNS_SINCE_KEY];
+  var rows = Array.prototype.slice.call(document.querySelectorAll(".row"));
+
+  function loadCounts() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return {};
+      var parsed = JSON.parse(raw);
+      return (parsed && typeof parsed === "object") ? parsed : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function saveCounts(counts) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(counts));
+    } catch (e) {
+      // private window / blocked storage - counts just won't persist across reloads
+    }
+  }
+
+  var counts = loadCounts();
+
+  function render(key) {
+    var row = rows.filter(function (r) { return r.dataset.key === key; })[0];
+    if (!row) return;
+    var value = counts[key] || 0;
+    row.querySelector(".count").textContent = value;
+  }
+
+  function renderAll() {
+    rows.forEach(function (r) { render(r.dataset.key); });
+  }
+
+  // "runs shouldnt be editable" (and wins is the same kind of
+  // auto-tracked stat, added alongside it) - the `auto` flag is only
+  // ever passed true from handleSessionMessage/handleCategoryMessage
+  // below, so no server-pushed ComboBump (nor any future caller that
+  // forgets this rule) can ever touch either one.
+  function bump(key, delta, auto) {
+    if (AUTO_ONLY_KEYS.indexOf(key) !== -1 && !auto) return;
+    var next = (counts[key] || 0) + delta;
+    if (next < 0) next = 0;
+    counts[key] = next;
+    saveCounts(counts);
+    render(key);
+    // "runs since last jp tp compass" resets back to 0 the instant that
+    // combo is actually landed again (not on a -1 correction - undoing a
+    // miscount shouldn't un-reset a counter that's already moved on).
+    // The dedicated reset hotkey (handleComboBump's reset branch below)
+    // is the only other thing that can touch this key. Both "best combo"
+    // keys count here (teleporter-mode's JTC and no-teleporter-mode's
+    // JMC) - only one of the two is ever actually hotkeyed/visible at a
+    // time (see applyShopComboMode), so there's no real ambiguity.
+    if ((key === JETPACK_TELEPORTER_COMPASS_KEY || key === JETPACK_MATTOCK_COMPASS_KEY) && delta > 0) {
+      resetCount(JTC_RUNS_SINCE_KEY);
+    }
+  }
+
+  function resetCount(key) {
+    counts[key] = 0;
+    saveCounts(counts);
+    render(key);
+  }
+
+  renderAll();
+
+  // --- "Runs since last jp/tp/compass" + win-edge-detection, driven by
+  // HD Toolbox's own Run Tracker feed (same server/feed index.html's
+  // "Session" branch reads) - edge-detects a brand new attempt starting
+  // (every area null, same "freshRun" check index.html uses). run_total
+  // itself is NOT bumped here any more (see handleHdToolboxRuns below) -
+  // it used to be, but that ran on OUR OWN edge-detection one beat behind
+  // HD Toolbox's own counter (which already reads 1 for your very first
+  // run of a session, not 0), permanently off by one all session long.
+  // Mirroring HD Toolbox's own number directly instead can't drift.
+  var sawFirstSession = false;
+  var wasFreshRun = false;
+
+  function handleSessionMessage(msg) {
+    var runState = msg.data && msg.data.data ? msg.data.data.run_state : null;
+    var fresh = !!(runState && Array.isArray(runState.areas) &&
+      !runState.areas.some(function (a) { return a != null; }));
+    if (!sawFirstSession) {
+      // Don't count whatever run is already in progress as "new" just
+      // because this page only just connected/reloaded.
+      sawFirstSession = true;
+      wasFreshRun = fresh;
+      wasRunComplete = isRunComplete(currentCategory, runState);
+      return;
+    }
+    if (fresh && !wasFreshRun) {
+      bump(JTC_RUNS_SINCE_KEY, 1, true);
+      wasRunComplete = false; // a brand new attempt can't already be "complete"
+    }
+    wasFreshRun = fresh;
+
+    var complete = isRunComplete(currentCategory, runState);
+    if (complete && !wasRunComplete) {
+      bump(WINS_KEY, 1, true);
+    }
+    wasRunComplete = complete;
+  }
+
+  // --- Wins, driven by the same Category + Session feeds index.html's
+  // own isRunComplete/nextCompletedRunSnapshot use to show "Completed
+  // Run!" - ported here (not reused directly - index.html keeps its
+  // copy private to its own closure) so this page doesn't need anything
+  // from index.html loaded. A run counts as a win the instant
+  // isRunComplete first flips true for the run currently in progress;
+  // AUTO_ONLY_KEYS above is what stops anything else from touching it.
+  var EXTRA_HELL_CATEGORIES = ["Big Money"];
+  function isHellCategory(category) {
+    return /hell|eggplant|shield|bookskip|chain|yama|udjat|ankh|hedjet|scepter|book of the dead|amulet|snowball|landmine|basejump/i
+      .test(category) || EXTRA_HELL_CATEGORIES.indexOf(category) !== -1;
+  }
+  function isRunComplete(category, runState) {
+    if (!category || !runState || !Array.isArray(runState.areas)) return false;
+    var finalAreaIdx = isHellCategory(category) ? 4 : 3;
+    for (var i = 0; i <= finalAreaIdx; i++) {
+      var area = runState.areas[i];
+      if (!area || !area.completed) return false;
+    }
+    return !!(runState.areas[finalAreaIdx] && runState.areas[finalAreaIdx].via_victory);
+  }
+
+  var currentCategory = null;
+  var wasRunComplete = false;
+
+  function handleCategoryMessage(msg) {
+    currentCategory = msg.data && msg.data.category;
+  }
+
+  // --- RUN# + full-board reset, driven by HD Toolbox's OWN session runs
+  // counter (server.py's hd_toolbox_runs_loop relays its /ws/session
+  // feed's "runs" field under this type) - request: "why isnt my
+  // shoptracker resetting at all, even i[f] my session tracker reads 0
+  // runs" + "session tracker starts at run 1 not 0, making the count off
+  // by 1". run_total is set DIRECTLY from this number (not incremented
+  // locally - see handleSessionMessage's own comment on why that drifted),
+  // so it always reads exactly what HD Toolbox's own panel does, off-by-
+  // one included. Every OTHER row on this board (not just jtc_runs_since,
+  // which already had its own narrower auto-reset above) follows HD
+  // Toolbox's own session boundary too.
+  function loadLastHdToolboxRuns() {
+    var raw = localStorage.getItem(LAST_HD_TOOLBOX_RUNS_KEY);
+    var n = raw == null ? null : Number(raw);
+    return typeof n === "number" && !isNaN(n) ? n : null;
+  }
+  var lastHdToolboxRuns = loadLastHdToolboxRuns();
+  function handleHdToolboxRuns(msg) {
+    var runs = msg.data && msg.data.runs;
+    if (typeof runs !== "number") return;
+    // A drop means the player reset their session in HD Toolbox itself -
+    // HD Toolbox's own counter only ever goes up during normal play.
+    // Comparing against the PERSISTED last-seen value (not just an
+    // in-memory one that forgets on every reload) catches a reset that
+    // already happened before this page started watching again, not
+    // just one witnessed live.
+    if (lastHdToolboxRuns !== null && runs < lastHdToolboxRuns) {
+      rows.forEach(function (r) {
+        if (r.dataset.key !== RUN_TOTAL_KEY) resetCount(r.dataset.key);
+      });
+    }
+    lastHdToolboxRuns = runs;
+    try {
+      localStorage.setItem(LAST_HD_TOOLBOX_RUNS_KEY, String(runs));
+    } catch (e) {
+      // private window / blocked storage - same no-op as saveCounts above
+    }
+    counts[RUN_TOTAL_KEY] = runs;
+    saveCounts(counts);
+    render(RUN_TOTAL_KEY);
+  }
+
+  // --- Combo bumps, driven by the server's global hotkeys (see the
+  // comment at the top of this script) instead of local keydown/click
+  // handlers - this is what makes them work even while this page/OBS
+  // isn't focused, per "without the webpage open".
+  function handleComboBump(msg) {
+    var data = msg.data || {};
+    if (typeof data.key !== "string") return;
+    // Reset-only hotkeys (see jtc_runs_since's own dedicated reset
+    // action in server.py's COMBO_RESET_TARGETS) carry no delta at all -
+    // handled before the delta-shape check below applies to them.
+    if (data.reset) {
+      resetCount(data.key);
+      return;
+    }
+    if (typeof data.delta !== "number") return;
+    bump(data.key, data.delta);
+  }
+
+  // --- Overlay layout settings ("add a checkbox, to include run total?
+  // include wins?", set from the dashboard) - just show/hide the row;
+  // the underlying count keeps updating either way, so toggling it back
+  // on later shows an accurate total, not a reset one.
+  var board = document.getElementById("board");
+
+  // "several options on how to call this including, the sprites
+  // themselves, trifecta, god shop" - the icons and the text label both
+  // stay in the DOM permanently (see the row's own markup above); this
+  // just swaps which one is visible, so bump()/render() above never need
+  // to know which display mode is active.
+  var jtcRunsSinceIconsEl = document.getElementById("jtcRunsSinceIcons");
+  var jtcRunsSinceTextEl = document.getElementById("jtcRunsSinceText");
+  var JTC_RUNS_SINCE_LABEL_TEXT = { trifecta: "TRIFECTA", god_shop: "GOD SHOP" };
+  function applyJtcRunsSinceLabel(label) {
+    var text = JTC_RUNS_SINCE_LABEL_TEXT[label];
+    if (text) {
+      jtcRunsSinceIconsEl.style.display = "none";
+      jtcRunsSinceTextEl.style.display = "";
+      jtcRunsSinceTextEl.textContent = text;
+    } else {
+      jtcRunsSinceIconsEl.style.display = "";
+      jtcRunsSinceTextEl.style.display = "none";
+    }
+  }
+
+  // "add a new option for manual shop tracker, that lets you choose
+  // between teleporter / no teleporter shops" - shows/hides the two combo
+  // row sets (see the .shop-mode-teleporter/.shop-mode-no-teleporter rows
+  // in the markup above) and swaps the runs-since row's "variable" icon
+  // (teleporter vs mattock, tagged data-combo-slot="variable" - same
+  // tagging convention as the dashboard's own icon swap) to match.
+  var SHOP_COMBO_MODE_ICON = {
+    teleporter: { src: "combo_teleporter.png", alt: "Teleporter" },
+    no_teleporter: { src: "combo_mattock.png", alt: "Mattock" },
+  };
+  function applyShopComboMode(mode) {
+    var isNoTeleporter = mode === "no_teleporter";
+    document.querySelectorAll(".shop-mode-teleporter").forEach(function (r) {
+      r.classList.toggle("hidden", isNoTeleporter);
+    });
+    document.querySelectorAll(".shop-mode-no-teleporter").forEach(function (r) {
+      r.classList.toggle("hidden", !isNoTeleporter);
+    });
+    var icon = SHOP_COMBO_MODE_ICON[isNoTeleporter ? "no_teleporter" : "teleporter"];
+    document.querySelectorAll('img[data-combo-slot="variable"]').forEach(function (img) {
+      img.src = icon.src;
+      img.alt = icon.alt;
+    });
+  }
+
+  function handleOverlaySettings(msg) {
+    var settings = msg.data || {};
+    applyShopComboMode(settings.shop_combo_mode);
+    var runRow = rows.filter(function (r) { return r.dataset.key === RUN_TOTAL_KEY; })[0];
+    var winsRow = rows.filter(function (r) { return r.dataset.key === WINS_KEY; })[0];
+    var jtcRunsSinceRow = rows.filter(function (r) { return r.dataset.key === JTC_RUNS_SINCE_KEY; })[0];
+    if (runRow) runRow.style.display = settings.show_run_total === false ? "none" : "";
+    if (winsRow) winsRow.style.display = settings.show_wins === false ? "none" : "";
+    if (jtcRunsSinceRow) jtcRunsSinceRow.style.display = settings.show_jtc_runs_since === false ? "none" : "";
+    applyJtcRunsSinceLabel(settings.jtc_runs_since_label);
+
+    // "a new checkbox that allows them to decide whether the totals go
+    // above or below the shop counts" - reorders the actual DOM nodes
+    // (appendChild moves, not clones - `rows`/event listeners stay valid)
+    // rather than just a CSS order trick, so it's unambiguous which is
+    // visually first regardless of how many rows are hidden above.
+    var totalsRows = AUTO_ONLY_KEYS.map(function (key) {
+      return rows.filter(function (r) { return r.dataset.key === key; })[0];
+    }).filter(Boolean);
+    var comboRows = rows.filter(function (r) { return AUTO_ONLY_KEYS.indexOf(r.dataset.key) === -1; });
+    var ordered = settings.totals_above === false
+      ? comboRows.concat(totalsRows)
+      : totalsRows.concat(comboRows);
+    ordered.forEach(function (row) { board.appendChild(row); });
+  }
+
+  function connectRunTracker() {
+    var ws;
+    try {
+      ws = new WebSocket("ws://" + location.host + "/ws");
+    } catch (e) {
+      return;
+    }
+    ws.onmessage = function (evt) {
+      var msg;
+      try {
+        msg = JSON.parse(evt.data);
+      } catch (e) {
+        return;
+      }
+      if (msg.type === "Session") handleSessionMessage(msg);
+      else if (msg.type === "Category") handleCategoryMessage(msg);
+      else if (msg.type === "ComboBump") handleComboBump(msg);
+      else if (msg.type === "ComboOverlaySettings") handleOverlaySettings(msg);
+      else if (msg.type === "HdToolboxSessionRuns") handleHdToolboxRuns(msg);
+    };
+    ws.onclose = function () {
+      setTimeout(connectRunTracker, 2000);
+    };
+    ws.onerror = function () {
+      try { ws.close(); } catch (e) {}
+    };
+  }
+  connectRunTracker();
+})();
+</script>

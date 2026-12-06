@@ -73,6 +73,15 @@ SCREEN_DEATH = 30
 VICTORY_SCREENS = {SCREEN_VICTORY_WALKING, SCREEN_VICTORY_ERUPTION, SCREEN_VICTORY_OUTSIDE}
 ACTIVE_SCREENS = {0, 1, 2, 3, SCREEN_LEVEL_COMPLETED} | VICTORY_SCREENS | {SCREEN_DEATH}
 
+# `level` always reads 16 while standing in the Olmec arena - confirmed
+# live via a read-only probe, including when reached by warping/loading a
+# savestate straight there (not a normal run), so unlike RunTracker's own
+# area/slot placement (which only means anything once levels have been
+# counted up from the start of a real run - see its class docstring),
+# this is safe to check directly off a single poll with no run history at
+# all. Used by SessionTracker.poll below for "isOlmec".
+OLMEC_LEVEL = 16
+
 
 class GameNotFound(Exception):
     """Spelunky.exe isn't running (or couldn't be attached to)."""
@@ -668,6 +677,7 @@ class SessionTracker:
         # behavior - this module has no business deciding either).
         run_state = self.run.to_run_state(gs.total_time_ms, gs.total_money)
         run_state["isCityOfGold"] = gs.is_city_of_gold
+        run_state["isOlmec"] = gs.level == OLMEC_LEVEL
         return run_state
 
 

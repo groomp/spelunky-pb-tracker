@@ -72,9 +72,25 @@ except Exception as e:  # pragma: no cover - defensive only
     game_reader = None
     print(f"Live per-area splits unavailable (game_reader failed to load: {e})")
 
+try:
+    import keyboard
+except Exception as e:  # pragma: no cover - defensive only
+    # Global hotkeys for the Shop Counter overlay (see combo_hotkeys
+    # below) are a nice-to-have, not core functionality - degrade to
+    # "hotkeys just don't fire" rather than taking down the whole app if
+    # this fails to import (e.g. a locked-down machine where the global
+    # low-level keyboard hook can't be installed).
+    keyboard = None
+    print(f"Global Shop Counter hotkeys unavailable (keyboard failed to load: {e})")
+
 mimetypes.add_type("image/webp", ".webp")  # not registered on all Python builds
 
 HD_TOOLBOX_WS = "ws://localhost:4225/ws/category"
+# Only ever read for its own "runs" counter (see hd_toolbox_runs_loop) -
+# NOT for the per-area run_state this same feed also carries, which is
+# exactly the feed this file's own module docstring explains not to trust
+# for that (a different, narrower bug than anything to do with "runs").
+HD_TOOLBOX_SESSION_WS = "ws://localhost:4225/ws/session"
 HD_TOOLBOX_ORIGIN = "http://localhost:4225"
 HOST = "localhost"
 PORT = 4226
@@ -116,6 +132,33 @@ STATIC_FILES = {
     "/reference_splits.json": "reference_splits.json",
     "/preview_bg.webp": "preview_bg.webp",
     "/frog.ico": "frog.ico",
+    # Manual OBS tally overlay for 1-2 shop item combos (see "Shop Counter
+    # Link" in index.html) - served locally instead of a claude.ai artifact
+    # link so it works for anyone running this exe, not just this account.
+    "/combo_tally.html": "combo_tally.html",
+    "/combo_teleporter.png": "combo_teleporter.png",
+    "/combo_compass.png": "combo_compass.png",
+    "/combo_jetpack.png": "combo_jetpack.png",
+    "/combo_mattock.png": "combo_mattock.png",
+    # Standalone Moss Points Milestone overlay (see "Moss Points Milestones"
+    # in index.html's Extras section) - its own separate OBS Browser
+    # Source/Scene, same reasoning as combo_tally.html above, so the player
+    # controls exactly when it's shown (switching to that scene) instead of
+    # it being baked into the main always-on overlay.
+    "/moss_milestone.html": "moss_milestone.html",
+    # Standalone BRB (Be Right Back) screen (see "BRB Screen" in
+    # index.html's Extras section) - same reasoning as the two above: its
+    # own OBS source so switching to it is the player's own call, not
+    # something baked into the always-on overlay.
+    "/brb_screen.html": "brb_screen.html",
+    # Sound effects for moss_milestone.html's milestone sequence (points
+    # roll chime/cha-ching, rank-up jelly-get, badge-reveal door stinger).
+    "/sounds/chime.wav": "sounds/chime.wav",
+    "/sounds/chaching.wav": "sounds/chaching.wav",
+    "/sounds/jelly_get.wav": "sounds/jelly_get.wav",
+    "/sounds/doorcrack.wav": "sounds/doorcrack.wav",
+    "/sounds/doorcrack2.wav": "sounds/doorcrack2.wav",
+    "/sounds/secret.wav": "sounds/secret.wav",
 }
 
 clients = set()
@@ -124,10 +167,197 @@ clients = set()
 # newly-connecting client could miss its initial category OR session state.
 latest_category_message = None
 latest_session_message = None
+# moss_milestone.html used to be the sole owner of its own playback queue
+# (its own mossMilestoneQueue), which meant index.html's "View Milestone
+# Queue" panel was blind to anything queued while that page wasn't even
+# loaded - OBS's "Shutdown source when not visible" unloads it entirely
+# between scene switches, so nothing existed to report state until the
+# player actually switched to that scene. The server now also keeps its
+# own authoritative list of not-yet-finished milestones - every
+# "MossMilestone" appends to it (see that handler), every
+# "MossMilestoneItemDone" (sent by moss_milestone.html once a sequence it
+# was playing actually finishes) removes from it - so index.html always
+# has something to show regardless of whether the overlay page exists
+# right now, and a freshly-(re)loaded moss_milestone.html can replay the
+# whole backlog instead of just the single latest item (see ws_handler).
+# Each entry is {"id", "data"}; ids are assigned here (not by
+# moss_milestone.html) so both this list and moss_milestone.html's own
+# queue/dismiss can refer to the exact same item.
+moss_milestone_queue = []
+moss_milestone_id_counter = 0
 EXPORT_PATH = APP_DIR / "exported_pbs.json"
 # Same idea as EXPORT_PATH, for hand-tweaked WR Splits overrides instead of
 # PBs - see the "SaveWrSplits" handler below.
 EXPORT_PATH_WR = APP_DIR / "exported_wr_splits.json"
+# Same idea as EXPORT_PATH_WR, for the per-level breakdown that rides along
+# with "Load WR Splits" (see the "LoadDefaultWrSplits" handler below) - no
+# hand-editing of this one, it's only ever written wholesale from the
+# bundled default_wr_level_breakdown.json.
+EXPORT_PATH_WR_LEVELS = APP_DIR / "exported_wr_level_breakdown.json"
+# Same idea as EXPORT_PATH, for the BRB screen's player card (badge/rank/
+# points/username) - see the "SaveProfileCard" handler below. index.html
+# pushes this every time a sync/refresh actually changes one of those
+# fields, so brb_screen.html (its own separate OBS source, same reasoning
+# as combo_tally.html/moss_milestone.html) has something to show on load
+# without needing its own MossRanking sync UI at all.
+EXPORT_PATH_PROFILE = APP_DIR / "exported_profile_card.json"
+
+# Request: "i want to add my own custom hot keys" for the Shop Counter
+# overlay (combo_tally.html), bound from the dashboard (index.html) - and
+# "anyway to do the hotkeys even if its just open on obs browser source,
+# without the webpage open" - so these are real OS-level global hotkeys
+# (via the `keyboard` package's own background hook, not a page-focus-
+# dependent JS keydown listener), registered here in the server process
+# and relayed to every connected overlay page as a "ComboBump" message.
+# action_id -> key string in `keyboard`'s own hotkey syntax (e.g. "f13",
+# "ctrl+shift+j") - persisted so bindings survive a restart. Deliberately
+# excludes run_total: "runs shouldnt be editable" - there is no action id
+# for it, so it can never be bound here even by hand-editing this file
+# with an unexpected key.
+COMBO_HOTKEYS_PATH = APP_DIR / "combo_hotkeys.json"
+COMBO_ACTION_TARGETS = {
+    "teleporter_plus": ("teleporter", 1),
+    "teleporter_minus": ("teleporter", -1),
+    "teleporter_compass_plus": ("teleporter_compass", 1),
+    "teleporter_compass_minus": ("teleporter_compass", -1),
+    "jetpack_teleporter_plus": ("jetpack_teleporter", 1),
+    "jetpack_teleporter_minus": ("jetpack_teleporter", -1),
+    "jetpack_teleporter_compass_plus": ("jetpack_teleporter_compass", 1),
+    "jetpack_teleporter_compass_minus": ("jetpack_teleporter_compass", -1),
+    # "No Teleporter" shop mode (request: "add a new option for manual shop
+    # tracker, that lets you choose between teleporter / no teleporter
+    # shops") - a second, independent set of combo rows, toggled via
+    # combo_overlay_settings' shop_combo_mode below rather than ever mixed
+    # with the teleporter rows above.
+    "jetpack_plus": ("jetpack", 1),
+    "jetpack_minus": ("jetpack", -1),
+    "jetpack_mattock_plus": ("jetpack_mattock", 1),
+    "jetpack_mattock_minus": ("jetpack_mattock", -1),
+    "jetpack_mattock_compass_plus": ("jetpack_mattock_compass", 1),
+    "jetpack_mattock_compass_minus": ("jetpack_mattock_compass", -1),
+}
+
+# Request: "add a hotkey to reset it" (runs since last jetpack+teleporter+
+# compass combo, see combo_tally.html's own JTC_RUNS_SINCE_KEY) - a
+# reset-only action, not a +1/-1 delta like COMBO_ACTION_TARGETS above, so
+# it gets its own dict/branch in _apply_combo_hotkeys instead of
+# overloading that one's (row_key, delta) shape with a sentinel.
+COMBO_RESET_TARGETS = {
+    "jtc_runs_since_reset": "jtc_runs_since",
+}
+
+
+def _load_combo_hotkeys():
+    try:
+        data = json.loads(COMBO_HOTKEYS_PATH.read_text(encoding="utf-8"))
+        return {
+            k: v for k, v in data.items()
+            if (k in COMBO_ACTION_TARGETS or k in COMBO_RESET_TARGETS) and v
+        }
+    except Exception:
+        return {}
+
+
+combo_hotkeys = _load_combo_hotkeys()
+
+
+def _apply_combo_hotkeys(loop):
+    """(Re)installs the global hotkeys from the current combo_hotkeys
+    dict. Full unhook + re-add every time, rather than diffing - simpler,
+    and this process never registers any other global hotkey that
+    unhook_all_hotkeys() could clobber."""
+    if keyboard is None:
+        return
+    try:
+        # Raises AttributeError on this installed version when called
+        # before any hotkey has ever been registered (its internal
+        # _listener.blocking_hotkeys doesn't exist yet) - harmless no-op
+        # in that case, nothing to unhook.
+        keyboard.unhook_all_hotkeys()
+    except Exception:
+        pass
+    for action_id, key_string in combo_hotkeys.items():
+        target = COMBO_ACTION_TARGETS.get(action_id)
+        if target is not None:
+            row_key, delta = target
+
+            def handler(row_key=row_key, delta=delta):
+                # Runs on `keyboard`'s own internal hook thread, not the
+                # asyncio loop - hop back over to broadcast safely.
+                message = json.dumps({"type": "ComboBump", "data": {"key": row_key, "delta": delta}})
+                asyncio.run_coroutine_threadsafe(broadcast(message, "combo_bump"), loop)
+        else:
+            reset_key = COMBO_RESET_TARGETS.get(action_id)
+            if reset_key is None:
+                continue
+
+            def handler(reset_key=reset_key):
+                message = json.dumps({"type": "ComboBump", "data": {"key": reset_key, "reset": True}})
+                asyncio.run_coroutine_threadsafe(broadcast(message, "combo_bump"), loop)
+
+        try:
+            keyboard.add_hotkey(key_string, handler)
+        except Exception as e:
+            print(f"Failed to register hotkey {key_string!r} for {action_id}: {e}")
+
+
+# Request: "add a checkbox, to include run total? include wins?" - lets
+# the dashboard hide either auto-tracked row on the overlay (e.g. a
+# layout that only wants the combo tallies) without losing the counts
+# themselves, which keep updating in the background either way.
+# totals_above (request: "a new checkbox that allows them to decide
+# whether the totals go above or below the shop counts") - True puts
+# run_total/wins above the four combo rows, False puts them below.
+COMBO_OVERLAY_SETTINGS_PATH = APP_DIR / "combo_overlay_settings.json"
+COMBO_OVERLAY_SETTINGS_DEFAULTS = {
+    "show_run_total": True,
+    "show_wins": True,
+    "totals_above": True,
+    "show_jtc_runs_since": True,
+    # Request: "make the inside a dragdown menu with several options on
+    # how to call this" - a string setting (not bool like the others
+    # above), so _coerce_combo_overlay_setting below picks the right
+    # coercion per key based on its own default's type instead of
+    # hardcoding bool() for everything.
+    "jtc_runs_since_label": "icons",
+    # "add a new option for manual shop tracker, that lets you choose
+    # between teleporter / no teleporter shops" - which of the two combo
+    # row sets (COMBO_ACTION_TARGETS above has both) the overlay/hotkey
+    # table currently shows. "teleporter" is the original 4-row set;
+    # "no_teleporter" is the new jetpack/jetpack+mattock/jetpack+mattock+
+    # compass set.
+    "shop_combo_mode": "teleporter",
+}
+JTC_RUNS_SINCE_LABEL_OPTIONS = {"icons", "trifecta", "god_shop"}
+SHOP_COMBO_MODE_OPTIONS = {"teleporter", "no_teleporter"}
+
+
+def _coerce_combo_overlay_setting(key, value):
+    default = COMBO_OVERLAY_SETTINGS_DEFAULTS[key]
+    if isinstance(default, bool):
+        return bool(value)
+    if key == "jtc_runs_since_label":
+        return value if value in JTC_RUNS_SINCE_LABEL_OPTIONS else default
+    if key == "shop_combo_mode":
+        return value if value in SHOP_COMBO_MODE_OPTIONS else default
+    return value
+
+
+def _load_combo_overlay_settings():
+    try:
+        data = json.loads(COMBO_OVERLAY_SETTINGS_PATH.read_text(encoding="utf-8"))
+        settings = dict(COMBO_OVERLAY_SETTINGS_DEFAULTS)
+        settings.update({
+            k: _coerce_combo_overlay_setting(k, v) for k, v in data.items()
+            if k in COMBO_OVERLAY_SETTINGS_DEFAULTS
+        })
+        return settings
+    except Exception:
+        return dict(COMBO_OVERLAY_SETTINGS_DEFAULTS)
+
+
+combo_overlay_settings = _load_combo_overlay_settings()
+
 # Overwritten by a "Refresh World Records" scrape (see handle_client_message)
 # - served in place of the bundled world_records.json whenever it exists,
 # so a refresh survives this run without needing to touch the bundled
@@ -162,6 +392,15 @@ def serve_exported_pbs():
     return Response(200, "OK", headers, data)
 
 
+def serve_exported_profile_card():
+    # Same idea as serve_exported_pbs, for the BRB screen's player card.
+    data = EXPORT_PATH_PROFILE.read_bytes() if EXPORT_PATH_PROFILE.exists() else b"{}"
+    headers = Headers()
+    headers["Content-Type"] = "application/json"
+    headers["Content-Length"] = str(len(data))
+    return Response(200, "OK", headers, data)
+
+
 def serve_exported_wr_splits():
     # Same idea as serve_exported_pbs, for hand-tweaked WR Splits overrides
     # instead of PBs - with one difference: WR splits are a shared,
@@ -177,6 +416,23 @@ def serve_exported_wr_splits():
         data = EXPORT_PATH_WR.read_bytes()
     else:
         default_path = BUNDLE_DIR / "default_wr_splits.json"
+        data = default_path.read_bytes() if default_path.exists() else b"{}"
+    headers = Headers()
+    headers["Content-Type"] = "application/json"
+    headers["Content-Length"] = str(len(data))
+    return Response(200, "OK", headers, data)
+
+
+def serve_exported_wr_level_breakdown():
+    # Same idea as serve_exported_wr_splits, for the per-level breakdown
+    # that rides along with it - falls back to the bundled
+    # default_wr_level_breakdown.json until "Load WR Splits" is ever
+    # clicked (see the "LoadDefaultWrSplits" handler below), same as the
+    # per-world splits do.
+    if EXPORT_PATH_WR_LEVELS.exists():
+        data = EXPORT_PATH_WR_LEVELS.read_bytes()
+    else:
+        default_path = BUNDLE_DIR / "default_wr_level_breakdown.json"
         data = default_path.read_bytes() if default_path.exists() else b"{}"
     headers = Headers()
     headers["Content-Type"] = "application/json"
@@ -391,8 +647,12 @@ async def process_request(connection, request):
         return None  # let the websocket handshake proceed
     if path == "/exported_pbs.json":
         return serve_exported_pbs()
+    if path == "/exported_profile_card.json":
+        return serve_exported_profile_card()
     if path == "/exported_wr_splits.json":
         return serve_exported_wr_splits()
+    if path == "/exported_wr_level_breakdown.json":
+        return serve_exported_wr_level_breakdown()
     if path == "/world_records.json":
         return serve_world_records()
     return serve_static(path)
@@ -443,6 +703,37 @@ async def handle_client_message(websocket, message):
             print(f"Failed to save WR split overrides: {e}")
             await websocket.send(json.dumps({"type": "SaveAck", "ok": False, "error": str(e)}))
 
+    elif msg_type == "SaveProfileCard":
+        # Pushed by index.html whenever a sync/refresh actually changes the
+        # synced rank/points/badge/username (not every websocket message -
+        # see its own sendProfileCardToServer) - persisted the same way as
+        # SavePBs above, so brb_screen.html's own fetch-on-load
+        # (loadServerPBs-style) always has the latest card even if it
+        # loads before index.html ever reconnects this session.
+        try:
+            data = msg.get("data", {})
+            EXPORT_PATH_PROFILE.write_text(json.dumps(data, indent=2))
+            await broadcast(json.dumps({"type": "ProfileCard", "data": data}), "profile_card")
+        except Exception as e:
+            print(f"Failed to save profile card: {e}")
+
+    elif msg_type == "RequestRecentRuns":
+        # brb_screen.html's own request for its "Recent Runs" list (see
+        # mossranking.scrape_recent_runs) - a request/response round trip
+        # like ProjectPbRank/RefreshMossTotal above, not broadcast or
+        # cached, since it's only ever useful to whichever client asked.
+        user_id = msg.get("userId")
+        print(f"Fetching recent runs for user ID {user_id!r}...")
+        try:
+            if not user_id:
+                raise ValueError("No user ID known for this profile yet.")
+            runs = await asyncio.to_thread(mossranking.scrape_recent_runs, user_id)
+            print(f"  -> {len(runs)} recent run(s) found")
+            await websocket.send(json.dumps({"type": "RecentRuns", "ok": True, "runs": runs}))
+        except Exception as e:
+            print(f"  -> recent runs fetch failed: {e}")
+            await websocket.send(json.dumps({"type": "RecentRuns", "ok": False, "error": str(e)}))
+
     elif msg_type == "LoadDefaultWrSplits":
         # Destructive, unlike RefreshWorldRecords' own backfill (which
         # only ever fills gaps and never overwrites a value that's
@@ -459,10 +750,27 @@ async def handle_client_message(websocket, message):
             defaults = json.loads(default_path.read_text(encoding="utf-8")) if default_path.exists() else {}
             EXPORT_PATH_WR.write_text(json.dumps(defaults, indent=2))
             print(f"  -> wrote {len(defaults)} categories to {EXPORT_PATH_WR.name}")
-            await websocket.send(json.dumps({"type": "WrSplitsLoaded", "ok": True, "data": defaults}))
+            # Same bundled-defaults-full-overwrite deal as the per-world
+            # splits above, for whichever categories also have a per-level
+            # breakdown recorded (see default_wr_level_breakdown.json) -
+            # most won't yet, that's fine, the client treats a missing
+            # category as "no level breakdown available" same as a PB
+            # that was never live-tracked.
+            level_default_path = BUNDLE_DIR / "default_wr_level_breakdown.json"
+            level_defaults = (
+                json.loads(level_default_path.read_text(encoding="utf-8"))
+                if level_default_path.exists() else {}
+            )
+            EXPORT_PATH_WR_LEVELS.write_text(json.dumps(level_defaults, indent=2))
+            print(f"  -> wrote {len(level_defaults)} categories to {EXPORT_PATH_WR_LEVELS.name}")
+            await websocket.send(json.dumps({
+                "type": "WrSplitsLoaded", "ok": True, "data": defaults, "levelBreakdown": level_defaults,
+            }))
             others = clients - {websocket}
             if others:
-                update_msg = json.dumps({"type": "WrSplitsUpdated", "data": defaults})
+                update_msg = json.dumps({
+                    "type": "WrSplitsUpdated", "data": defaults, "levelBreakdown": level_defaults,
+                })
                 await asyncio.gather(
                     *(client.send(update_msg) for client in others), return_exceptions=True
                 )
@@ -479,16 +787,61 @@ async def handle_client_message(websocket, message):
             # them off the event loop so the HD Toolbox relay and other
             # clients aren't stalled while they fetch.
             user_id = await asyncio.to_thread(mossranking.resolve_user_id, profile_input)
-            pbs, username = await asyncio.to_thread(mossranking.scrape_profile, user_id)
+            pbs, username, rank, rank_badge_url = await asyncio.to_thread(mossranking.scrape_profile, user_id)
             print(f"  -> {len(pbs)} categories found for user ID {user_id} ({username!r})")
+            # A separate page (mosstotal.php) - don't let it failing (site
+            # hiccup, layout change) sink the actual PB sync above, which is
+            # the whole point of this handler; just omit the total points
+            # display if it doesn't come through.
+            total_points = None
+            try:
+                total_points = await asyncio.to_thread(mossranking.scrape_total_points, user_id)
+            except Exception as e:
+                print(f"  -> total points lookup failed (non-fatal): {e}")
             await websocket.send(json.dumps({
                 "type": "MossRankingSynced", "ok": True, "userId": user_id,
-                "username": username, "pbs": pbs,
+                "username": username, "pbs": pbs, "rank": rank,
+                "rankBadgeUrl": rank_badge_url,
+                "totalPoints": total_points["points"] if total_points else None,
+                "totalPointsRank": total_points["rank"] if total_points else None,
+                "aboveName": total_points["aboveName"] if total_points else None,
+                "abovePoints": total_points["abovePoints"] if total_points else None,
             }))
         except Exception as e:
             print(f"  -> sync failed: {e}")
             await websocket.send(json.dumps({
                 "type": "MossRankingSynced", "ok": False, "error": str(e),
+            }))
+
+    elif msg_type == "RefreshMossTotal":
+        # Lightweight sibling of SyncMossRanking - skips resolve_user_id
+        # and scrape_profile (a full PB re-scrape) since the caller
+        # already has a numeric user_id from a previous full sync, and
+        # only needs a fresher rank/abovePoints snapshot. Fired
+        # alongside ProjectPbRank on real PBs (see index.html's
+        # maybeRecordSessionPb) so overall-rank standings - which drift
+        # as OTHER players earn points too, unlike the fixed badge-point
+        # thresholds - don't go stale between manual Syncs.
+        user_id = msg.get("userId")
+        print(f"Refreshing Moss total points for user ID {user_id!r}...")
+        try:
+            if not user_id:
+                raise ValueError("No user ID known for this profile yet.")
+            total_points = await asyncio.to_thread(mossranking.scrape_total_points, user_id)
+            if not total_points:
+                raise ValueError("Total points lookup returned nothing.")
+            print(f"  -> rank {total_points['rank']}, {total_points['points']} points")
+            await websocket.send(json.dumps({
+                "type": "MossTotalRefreshed", "ok": True,
+                "rank": total_points["rank"],
+                "totalPoints": total_points["points"],
+                "aboveName": total_points["aboveName"],
+                "abovePoints": total_points["abovePoints"],
+            }))
+        except Exception as e:
+            print(f"  -> refresh failed: {e}")
+            await websocket.send(json.dumps({
+                "type": "MossTotalRefreshed", "ok": False, "error": str(e),
             }))
 
     elif msg_type == "RefreshWorldRecords":
@@ -498,7 +851,7 @@ async def handle_client_message(websocket, message):
             changes = result["changes"]
             wr_splits_added = "wrSplits" in result
             print(f"  -> refreshed, {len(changes)} change(s), {'some' if wr_splits_added else 'no'} split(s) backfilled")
-            await websocket.send(json.dumps({"type": "WorldRecordsRefreshed", **result}))
+            await broadcast(json.dumps({"type": "WorldRecordsRefreshed", **result}), "world_records")
         except Exception as e:
             print(f"  -> refresh failed: {e}")
             await websocket.send(json.dumps({
@@ -547,6 +900,92 @@ async def handle_client_message(websocket, message):
             await websocket.send(json.dumps({
                 "type": "PbRankProjected", "ok": False, "category": category, "error": str(e),
             }))
+
+    elif msg_type == "MossMilestone":
+        # index.html does all the actual detection/math (new-PB point
+        # delta, passed-a-player, rank-tier change - see its own
+        # checkMossMilestones-equivalent code) and just hands the result
+        # here. The server assigns it an id and holds onto it (see
+        # moss_milestone_queue above) until moss_milestone.html reports it
+        # done, so index.html's queue panel can show it immediately - even
+        # before the player switches to that overlay's own OBS scene -
+        # instead of waiting on that page to exist at all.
+        global moss_milestone_id_counter
+        moss_milestone_id_counter += 1
+        item = {"id": moss_milestone_id_counter, "data": msg.get("data", {})}
+        moss_milestone_queue.append(item)
+        await broadcast(json.dumps({"type": "MossMilestone", "data": item["data"], "id": item["id"]}), "moss_milestone")
+        await broadcast(json.dumps({"type": "MossMilestoneQueueState", "data": {"queued": moss_milestone_queue}}), "moss_milestone_queue")
+
+    elif msg_type == "MossMilestoneItemDone":
+        # moss_milestone.html reports this once a sequence it was playing
+        # has actually finished (see its playNextMossMilestone) - the only
+        # way the server finds out a queued item is done and can drop it
+        # from moss_milestone_queue above.
+        item_id = (msg.get("data") or {}).get("id")
+        moss_milestone_queue[:] = [it for it in moss_milestone_queue if it["id"] != item_id]
+        await broadcast(json.dumps({"type": "MossMilestoneQueueState", "data": {"queued": moss_milestone_queue}}), "moss_milestone_queue")
+
+    elif msg_type == "MossMilestoneQueueState":
+        # moss_milestone.html's own live {playing, queued} report (its own
+        # local queue, not this module's moss_milestone_queue) - richer
+        # than this module's flat list since it actually knows which item
+        # is mid-animation right now, so it's relayed through as-is and
+        # overrides the flatter view above for as long as that page stays
+        # connected.
+        await broadcast(json.dumps({"type": "MossMilestoneQueueState", "data": msg.get("data", {})}), "moss_milestone_queue")
+
+    elif msg_type == "DismissMossMilestoneQueueItem":
+        # Drop it from this module's own list too, not just relay - so a
+        # dismiss takes effect immediately even before moss_milestone.html
+        # is connected, instead of waiting on that page's next report.
+        item_id = (msg.get("data") or {}).get("id")
+        moss_milestone_queue[:] = [it for it in moss_milestone_queue if it["id"] != item_id]
+        await broadcast(json.dumps({"type": "MossMilestoneQueueState", "data": {"queued": moss_milestone_queue}}), "moss_milestone_queue")
+        # Still relayed (not cached - same as before) so moss_milestone.html,
+        # if it already pulled this item into its own local queue, drops it
+        # there too; a no-op there if the item is the one currently playing.
+        await broadcast(json.dumps({"type": "DismissMossMilestoneQueueItem", "data": msg.get("data", {})}), "dismiss_queue_item")
+
+    elif msg_type == "SetComboHotkeys":
+        action_id = msg.get("action")
+        key_string = (msg.get("key") or "").strip()
+        if action_id not in COMBO_ACTION_TARGETS and action_id not in COMBO_RESET_TARGETS:
+            return
+        global combo_hotkeys
+        if key_string:
+            combo_hotkeys[action_id] = key_string
+        else:
+            combo_hotkeys.pop(action_id, None)  # empty key = clear the binding
+        try:
+            COMBO_HOTKEYS_PATH.write_text(json.dumps(combo_hotkeys, indent=2))
+        except Exception as e:
+            print(f"Failed to save combo hotkeys: {e}")
+        _apply_combo_hotkeys(asyncio.get_running_loop())
+        print(f"Shop Counter hotkey {action_id} -> {key_string or '(cleared)'}")
+        update_msg = json.dumps({"type": "ComboHotkeys", "data": combo_hotkeys})
+        if clients:
+            await asyncio.gather(
+                *(client.send(update_msg) for client in clients), return_exceptions=True
+            )
+
+    elif msg_type == "SetComboOverlaySettings":
+        data = msg.get("data", {})
+        global combo_overlay_settings
+        combo_overlay_settings.update({
+            k: _coerce_combo_overlay_setting(k, v) for k, v in data.items()
+            if k in COMBO_OVERLAY_SETTINGS_DEFAULTS
+        })
+        try:
+            COMBO_OVERLAY_SETTINGS_PATH.write_text(json.dumps(combo_overlay_settings, indent=2))
+        except Exception as e:
+            print(f"Failed to save combo overlay settings: {e}")
+        print(f"Shop Counter overlay settings -> {combo_overlay_settings}")
+        update_msg = json.dumps({"type": "ComboOverlaySettings", "data": combo_overlay_settings})
+        if clients:
+            await asyncio.gather(
+                *(client.send(update_msg) for client in clients), return_exceptions=True
+            )
 
     elif msg_type == "CheckForUpdate":
         try:
@@ -617,6 +1056,23 @@ async def ws_handler(websocket):
             await websocket.send(latest_category_message)
         if latest_session_message is not None:
             await websocket.send(latest_session_message)
+        # Replay the whole backlog (not just the latest one) as individual
+        # "MossMilestone" sends, in order - lets a freshly-(re)loaded
+        # moss_milestone.html (switching to that scene reloads the page,
+        # since it's its own OBS source with "Shutdown source when not
+        # visible" on) pick up everything that queued up while it wasn't
+        # loaded and play through all of it, same as it already does for
+        # several landing while it's already connected. A connecting
+        # dashboard tab just ignores these (it only acts on
+        # "MossMilestoneQueueState" below).
+        for item in moss_milestone_queue:
+            await websocket.send(json.dumps({"type": "MossMilestone", "data": item["data"], "id": item["id"]}))
+        await websocket.send(json.dumps({"type": "MossMilestoneQueueState", "data": {"queued": moss_milestone_queue}}))
+        # Current live state (not a "last broadcast message" replay like
+        # the two above - combo_hotkeys is just read directly) so a
+        # freshly opened dashboard tab renders the real bindings right away.
+        await websocket.send(json.dumps({"type": "ComboHotkeys", "data": combo_hotkeys}))
+        await websocket.send(json.dumps({"type": "ComboOverlaySettings", "data": combo_overlay_settings}))
         async for message in websocket:
             await handle_client_message(websocket, message)
     finally:
@@ -628,8 +1084,13 @@ async def broadcast(message, which):
     global latest_category_message, latest_session_message
     if which == "category":
         latest_category_message = message
-    else:
+    elif which == "session":
         latest_session_message = message
+    # else (any other label, e.g. "combo_bump"/"world_records"/
+    # "moss_milestone"/"moss_milestone_queue"/"dismiss_queue_item"): a
+    # one-shot action or something replayed straight from
+    # moss_milestone_queue instead (see ws_handler) - deliberately not
+    # cached as a single "latest message" here, unlike the branches above.
     if clients:
         await asyncio.gather(
             *(client.send(message) for client in clients), return_exceptions=True
@@ -696,6 +1157,38 @@ async def session_poll_loop():
         await asyncio.sleep(3600)
 
 
+async def hd_toolbox_runs_loop():
+    """Relays HD Toolbox's own /ws/session "runs" counter (whatever its
+    own Session panel shows) under its own message type - so
+    combo_tally.html's own board (RUN#/WINS/combo tallies) can tell when
+    THAT counter drops (the player reset their session in HD Toolbox
+    itself) and reset itself to match, instead of silently drifting out
+    of sync forever (request: "why isnt my shoptracker resetting... even
+    i[f] my session tracker reads 0 runs"). See combo_tally.html's own
+    handleHdToolboxRuns for the actual reset logic - this just forwards
+    the number."""
+    announced_waiting = False
+    while True:
+        try:
+            async with websockets.connect(HD_TOOLBOX_SESSION_WS, origin=HD_TOOLBOX_ORIGIN) as ws:
+                print("Connected to HD Toolbox session runs feed")
+                announced_waiting = False
+                async for message in ws:
+                    try:
+                        runs = json.loads(message)["data"]["data"]["runs"]
+                    except Exception:
+                        continue
+                    await broadcast(
+                        json.dumps({"type": "HdToolboxSessionRuns", "data": {"runs": runs}}),
+                        "hd_toolbox_session_runs",
+                    )
+        except Exception:
+            if not announced_waiting:
+                print("Waiting for HD Toolbox (session runs feed) to open...")
+                announced_waiting = True
+        await asyncio.sleep(2)
+
+
 async def main(started_event):
     async with serve(ws_handler, HOST, PORT, process_request=process_request):
         # Binding succeeded - safe to let the main thread's startup wait
@@ -709,9 +1202,11 @@ async def main(started_event):
             webbrowser.open(url)
         except Exception:
             pass  # not fatal - they can still open the URL themselves
+        _apply_combo_hotkeys(asyncio.get_running_loop())
         await asyncio.gather(
             upstream_loop(HD_TOOLBOX_WS, "category", "category tracker"),
             session_poll_loop(),
+            hd_toolbox_runs_loop(),
         )
 
 

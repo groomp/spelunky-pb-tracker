@@ -56,6 +56,23 @@ RANK_RE = re.compile(r"^\d+$")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 PROFILE_ID_RE = re.compile(r"id_user=(\d+)")
 TITLE_RE = re.compile(r"<title>\s*Profile:\s*(.*?)\s*</title>", re.S)
+POINTS_RE = re.compile(r"^[\d,]+$")
+# The profile page's own header card (confirmed live against
+# user.php?id_user=14&t=2&g=1's raw HTML):
+#   <h2 style="vertical-align: middle;">
+#     <img src="/img/controller.svg" .../>
+#     <img src="/img/flags-iso/shiny/32/US.png" .../>
+#     <span>Groomp #12</span>
+#     <img src="https://spelunkers.mossranking.com/rank.png?game=2&bg=cog&rank=ruby&spelunker=13" border=0>
+#   </h2>
+# "#12" here is this game's (t=2 Spelunky HD) own overall rank - separate
+# from both any single category's own rank (scrape_profile's "rank" field,
+# per PB) and the cross-category Moss Total leaderboard's own rank
+# (scrape_total_points below). The badge image is the player's current
+# rank-tier badge (tier/background/character skin), shown right next to it.
+HEADER_BLOCK_RE = re.compile(r'<h2 style="vertical-align: middle;">(.*?)</h2>', re.S)
+HEADER_RANK_RE = re.compile(r"#(\d+)\s*</span>")
+RANK_BADGE_RE = re.compile(r'<img src="(https://spelunkers\.mossranking\.com/rank\.png\?[^"]+)"')
 # A category's own name cell links to its full leaderboard (e.g. Low% ->
 # /spelunky-hd/cat/low, "No Gold Low%" -> /spelunky-hd/cat/ng-low) - no
 # guessable relationship to the display name, so the slug has to come from
@@ -203,16 +220,22 @@ def _parse_rows(html):
 
 
 def scrape_profile(user_id):
-    """Returns (pbs, username). pbs is {category_name: {"time", "rank",
-    "rating", "date", "group", "video"}} - "group" is which of
-    PROFILE_GROUPS the category was actually found under (e.g.
-    "Pacifist", "Bookskip"), kept for whenever a group/category filter
-    gets built on top of this. "video" is that run's submitted VOD link
-    (YouTube, Twitch, ...) if one was given, else None. username is the
-    player's Moss Ranking display name (from the page's own "Profile:
-    <name>" title), or None if it couldn't be found."""
+    """Returns (pbs, username, overall_rank, rank_badge_url). pbs is
+    {category_name: {"time", "rank", "rating", "date", "group", "video"}} -
+    "group" is which of PROFILE_GROUPS the category was actually found
+    under (e.g. "Pacifist", "Bookskip"), kept for whenever a group/category
+    filter gets built on top of this. "video" is that run's submitted VOD
+    link (YouTube, Twitch, ...) if one was given, else None. username is
+    the player's Moss Ranking display name (from the page's own "Profile:
+    <name>" title), or None if it couldn't be found. overall_rank (int or
+    None) and rank_badge_url (str or None) come from the profile header
+    itself (see HEADER_BLOCK_RE above) - this game's (Spelunky HD) own
+    overall rank and current rank-tier badge image, not any single
+    category's own rank."""
     pbs = {}
     username = None
+    overall_rank = None
+    rank_badge_url = None
 
     for i, (g, group_name) in enumerate(PROFILE_GROUPS.items()):
         url = f"https://mossranking.com/user.php?id_user={user_id}&t=2&g={g}"
@@ -228,6 +251,19 @@ def scrape_profile(user_id):
             m = TITLE_RE.search(html)
             if m:
                 username = m.group(1).strip()
+
+        if overall_rank is None or rank_badge_url is None:
+            hm = HEADER_BLOCK_RE.search(html)
+            if hm:
+                header = hm.group(1)
+                if overall_rank is None:
+                    rm = HEADER_RANK_RE.search(header)
+                    if rm:
+                        overall_rank = int(rm.group(1))
+                if rank_badge_url is None:
+                    bm = RANK_BADGE_RE.search(header)
+                    if bm:
+                        rank_badge_url = bm.group(1)
 
         parsed = _parse_rows(html)
         for row, hrefs in zip(parsed.rows, parsed.row_hrefs):
@@ -257,7 +293,71 @@ def scrape_profile(user_id):
                     "video": _video_url_from_hrefs(hrefs),
                 }
 
-    return pbs, username
+    return pbs, username, overall_rank, rank_badge_url
+
+
+def scrape_total_points(user_id):
+    """Returns {"rank": int, "points": int, "aboveName": str or None,
+    "abovePoints": int or None} from MossRanking's own Spelunky HD "Main
+    Speed" ranking board (mossranking.com/ranking.php?id_ranking=1) - the
+    same points/rank the profile header's own "#<rank>" badge reflects
+    (confirmed live: Groomp is rank 12 with 1,551,795 points on both).
+    NOT mossranking.com/mosstotal.php - that page looked like the right
+    source at first (same row shape, a player search turns up a
+    plausible-looking rank/points pair there too) but is actually a
+    totally different, SEPARATE ranking: a cross-game total combining
+    Spelunky 2/HD/Classic's own badge images per row, which is why an
+    earlier version of this function quietly returned the wrong numbers
+    (right rank, wildly wrong points and wrong "player above") without
+    erroring - mosstotal.php has 39 perfectly valid-looking rows and a
+    real id_user match, it's just the wrong board entirely. id_ranking=1
+    is reached from the site's own "Spelunky HD" nav -> Rankings; its
+    siblings (Main Score=22, Main Challenge=78, Main Segments=84) are
+    separate ranking IDs for the other PROFILE_GROUPS-style categories,
+    not covered here. "aboveName"/"abovePoints" are the very next player
+    up the board (rank - 1), or both None if user_id is already rank 1 -
+    used to tell how many points away the user is from passing them (see
+    server.py's SyncMossRanking handler). Returns None if user_id has no
+    entry on this board at all (e.g. a profile with no qualifying runs
+    yet).
+
+    Row shape (confirmed live against ranking.php's raw HTML): one <tr>
+    per player - [rank, player name (linked to /user.php?id_user=<id>&t=2
+    - note the "&t=2" this page's own links carry, unlike mosstotal.php's
+    bare "/user.php?id_user=<id>", which is why the href match below is a
+    substring check, not an exact one), points (comma-formatted, e.g.
+    "1,551,795"), spelunker image (no text), details-link icon (no text).
+    Same empty-cell-filtering approach as scrape_world_records and
+    scrape_category_leaderboard above. The board is already rank-order
+    top to bottom, so the row immediately before the target row is exactly
+    the player one rank above - no separate lookup needed."""
+    html = _fetch("https://mossranking.com/ranking.php?id_ranking=1")
+    parsed = _parse_rows(html)
+    target_href = f"/user.php?id_user={user_id}"
+
+    def _row_info(row, hrefs):
+        cells = [c for c in row if c]
+        if len(cells) < 3:
+            return None
+        rank, name, points = cells[0], cells[1], cells[2]
+        if not RANK_RE.match(rank) or not POINTS_RE.match(points):
+            return None
+        return {"rank": int(rank), "name": name, "points": int(points.replace(",", ""))}
+
+    prev_info = None
+    for row, hrefs in zip(parsed.rows, parsed.row_hrefs):
+        info = _row_info(row, hrefs)
+        if info is None:
+            continue
+        if any(target_href in h for h in hrefs):
+            return {
+                "rank": info["rank"],
+                "points": info["points"],
+                "aboveName": prev_info["name"] if prev_info else None,
+                "abovePoints": prev_info["points"] if prev_info else None,
+            }
+        prev_info = info
+    return None
 
 
 def scrape_world_records():
@@ -325,3 +425,63 @@ def scrape_category_leaderboard(slug):
             continue
         times.append(parse_time_to_seconds(time_val))
     return times
+
+
+def scrape_recent_runs(user_id, game_no=2, limit=25):
+    """Every run (not just PBs) on a player's own "Recent Runs" page
+    (mossranking.com/recent_runs.php?id_user=<id>&no_game=<game_no>) - what
+    the BRB screen shows alongside the player card, newest first (the
+    page's own order). game_no=2 is Spelunky HD (this app's only game);
+    left as a parameter rather than hardcoded in case that ever changes.
+
+    Row shape (confirmed live): one <tr> per run - [date, game name,
+    category (linked to its own /spelunky-hd/cat/<slug> leaderboard),
+    player (linked to /user.php?id_user=<id>), time/score, rank, platform
+    icon (no text), video link icon (no text, recovered from the row's own
+    href - see _video_url_from_hrefs), comment (optional, often empty and
+    so absent from `cells` entirely rather than a blank string). Unlike
+    scrape_profile's PBs-only table, this lists EVERY submitted run, so
+    "time" may be a score (e.g. "$80,300") instead of a real time for a
+    score-type category - left as the page's own raw string rather than
+    filtered out, since the BRB screen just displays whatever this page
+    shows, exactly like it does for a real browser visiting this URL.
+    "rank" is this run's own category rank at the time it was scraped, or
+    None if the page didn't show a plain integer there.
+
+    Each entry: {"date", "category", "categorySlug", "time", "rank",
+    "video", "comment"}.
+    """
+    url = f"https://mossranking.com/recent_runs.php?id_user={user_id}&no_game={game_no}&l={limit}"
+    try:
+        html = _fetch(url)
+    except urllib.error.URLError as e:
+        raise ConnectionError(f"Couldn't reach Moss Ranking: {e}") from e
+
+    parsed = _parse_rows(html)
+    runs = []
+    for row, hrefs in zip(parsed.rows, parsed.row_hrefs):
+        cells = [c for c in row if c]
+        if len(cells) < 5:
+            continue
+        date_idx = next((i for i, c in enumerate(cells) if DATE_RE.match(c)), None)
+        if date_idx is None:
+            continue
+        try:
+            category = cells[date_idx + 2]  # +1 is the game name column
+            time_or_score = cells[date_idx + 4]  # +3 is the player column
+        except IndexError:
+            continue
+        rank_cell = cells[date_idx + 5] if len(cells) > date_idx + 5 else None
+        comment = cells[date_idx + 6] if len(cells) > date_idx + 6 else None
+        runs.append({
+            "date": cells[date_idx],
+            "category": category,
+            "categorySlug": _category_slug_from_hrefs(hrefs),
+            "time": time_or_score,
+            "rank": int(rank_cell) if rank_cell and RANK_RE.match(rank_cell) else None,
+            "video": _video_url_from_hrefs(hrefs),
+            "comment": comment,
+        })
+        if len(runs) >= limit:
+            break
+    return runs

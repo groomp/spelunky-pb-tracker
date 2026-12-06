@@ -939,6 +939,47 @@
     color: #fff;
   }
 
+  /* Moss Points Milestones' "View Milestone Queue" panel - one row per
+     item moss_milestone.html reports holding (see its own
+     broadcastMossMilestoneQueueState), top to bottom in play order. */
+  .moss-queue-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--mr-border);
+  }
+
+  .moss-queue-row:last-child {
+    border-bottom: none;
+  }
+
+  .moss-queue-row-text {
+    font-size: 0.9em;
+  }
+
+  /* The one actually playing right now isn't dismissable (see
+     dismissMossMilestoneQueueItem - it only ever acts on the WAITING
+     queue), so it's called out instead of sitting in the list looking
+     like just another row with a missing button. */
+  .moss-queue-row-playing .moss-queue-row-text {
+    color: var(--mr-orange-light);
+    font-weight: 600;
+  }
+
+  .moss-queue-empty {
+    opacity: 0.75;
+    font-size: 0.9em;
+    padding: 6px 0;
+  }
+
+  .moss-queue-dismiss-btn {
+    flex-shrink: 0;
+    padding: 4px 10px;
+    font-size: 0.85em;
+  }
+
   /* Forces its own full-width row in .inline-splits-edit's flex-wrap
      layout (same trick as .copy-splits-row), right-aligned so the trash
      icon lands in the bottom-right corner of the splits editor instead of
@@ -1127,15 +1168,14 @@
     align-items: center;
   }
 
-  .copy-splits-row select {
+  .copy-splits-row .custom-dropdown {
     flex: 1;
     min-width: 0;
-    background: var(--mr-bg-alt);
-    color: var(--mr-text);
-    border: 1px solid var(--mr-border);
-    border-radius: 6px;
+  }
+
+  .copy-splits-row .custom-dropdown-btn {
+    width: 100%;
     padding: 4px 6px;
-    font-family: "Roboto", sans-serif;
     font-size: 0.85em;
   }
 
@@ -1181,16 +1221,10 @@
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
   }
 
-  .inline-splits-edit input:focus,
-  .estimate-form-row select:focus,
-  #loadProfileSelect:focus {
+  .inline-splits-edit input:focus {
     outline: none;
     border-color: var(--mr-orange);
     box-shadow: var(--mr-focus-ring);
-  }
-
-  .estimate-form-row select {
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
   }
 
   .estimate-form {
@@ -1228,15 +1262,14 @@
     opacity: 0.85;
   }
 
-  .estimate-form-row select {
+  .estimate-form-row .custom-dropdown {
     flex: 1;
-    font-family: "Roboto", sans-serif;
+  }
+
+  .estimate-form-row .custom-dropdown-btn {
+    width: 100%;
     font-size: 0.9em;
     padding: 5px 7px;
-    border-radius: 6px;
-    border: 1px solid var(--mr-border);
-    background: var(--mr-bg-alt);
-    color: var(--mr-text);
   }
 
   .estimate-form-note {
@@ -1477,14 +1510,9 @@
     min-width: 4.5em;
   }
 
-  .livesplit-controls select {
-    font-family: "Roboto", sans-serif;
+  .livesplit-controls .custom-dropdown-btn {
     font-size: 0.95em;
     padding: 4px 6px;
-    border-radius: 6px;
-    border: 1px solid var(--mr-border);
-    background: var(--mr-bg-alt);
-    color: var(--mr-text);
   }
 
   .link-row {
@@ -1492,6 +1520,225 @@
     gap: 8px;
     align-items: center;
     margin-bottom: 8px;
+  }
+
+  .hotkey-table-label {
+    margin: 14px 0 4px;
+    font-size: 1em;
+    font-weight: 600;
+    color: var(--mr-text);
+  }
+
+  .link-opts-vertical {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 10px 0 2px;
+    font-size: 0.85em;
+  }
+  .link-opts-vertical label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    color: var(--mr-muted);
+    transition: color 0.12s ease;
+  }
+  .link-opts-vertical label:hover {
+    color: var(--mr-text);
+  }
+
+  .hotkey-table {
+    border-collapse: collapse;
+    margin: 10px 0;
+    font-size: 14px;
+  }
+  .hotkey-table th, .hotkey-table td {
+    text-align: left;
+    padding: 4px 10px 4px 0;
+  }
+  .hotkey-table th {
+    color: var(--mr-text-dim, var(--mr-text));
+    font-weight: 500;
+  }
+  .hotkey-table th:nth-child(2), .hotkey-table td:nth-child(2),
+  .hotkey-table th:nth-child(3), .hotkey-table td:nth-child(3) {
+    text-align: center;
+  }
+  .hotkey-bind-btn {
+    min-width: 110px;
+  }
+  #comboHotkeysTeleporterRows.hidden, #comboHotkeysNoTeleporterRows.hidden {
+    display: none;
+  }
+  .hotkey-combo-icons {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .hotkey-combo-icons img {
+    width: 24px;
+    height: 24px;
+    object-fit: contain;
+    display: block;
+  }
+  .hotkey-bind-btn.capturing {
+    background: linear-gradient(180deg, var(--mr-orange-hover), var(--mr-orange));
+    opacity: 0.85;
+  }
+
+  /* "is it possible to include the sprites themselves in the dragdown" -
+     a native <select> can't render an <img> inside an <option> in any
+     browser, so this is a from-scratch button+menu dropdown instead,
+     styled to sit inline in the "Include runs since last "___"?" label
+     the same way the <select> it replaces used to. */
+  .jtc-label-dropdown {
+    position: relative;
+    display: inline-flex;
+  }
+  .jtc-label-dropdown-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--mr-bg-alt);
+    color: var(--mr-text);
+    border: 1px solid var(--mr-border);
+    border-radius: 6px;
+    padding: 3px 8px;
+    cursor: pointer;
+    font-family: "Roboto", sans-serif;
+    font-size: inherit;
+  }
+  .jtc-label-dropdown-btn:hover {
+    border-color: var(--mr-orange);
+  }
+  .jtc-label-dropdown-caret {
+    color: var(--mr-muted);
+    font-size: 0.75em;
+  }
+  .jtc-label-dropdown-menu {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    margin-top: 4px;
+    background: var(--mr-card-bg);
+    border: 1px solid var(--mr-border);
+    border-radius: 6px;
+    box-shadow: var(--mr-shadow-md);
+    padding: 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    z-index: 20;
+    min-width: 100%;
+  }
+  .jtc-label-dropdown-menu.hidden {
+    display: none;
+  }
+  .jtc-label-option {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    color: var(--mr-text);
+    border: none;
+    border-radius: 4px;
+    padding: 5px 10px;
+    cursor: pointer;
+    font-family: "Roboto", sans-serif;
+    font-size: inherit;
+    white-space: nowrap;
+  }
+  .jtc-label-option:hover {
+    background: var(--mr-bg-alt);
+  }
+
+  /* "change all dragdowns to that custom one" - generic version of the
+     button+menu widget above (buildCustomDropdown), used everywhere a
+     plain native <select> used to be so every dropdown in the dashboard
+     looks/feels the same. Left-aligned (unlike .jtc-label-option, which
+     centers icon-only options) since most of these hold real sentences. */
+  .custom-dropdown {
+    position: relative;
+    display: inline-flex;
+    vertical-align: middle;
+  }
+  .custom-dropdown-btn {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    width: 100%;
+    background: var(--mr-bg-alt);
+    color: var(--mr-text);
+    border: 1px solid var(--mr-border);
+    border-radius: 6px;
+    padding: 6px 8px;
+    cursor: pointer;
+    font-family: "Roboto", sans-serif;
+    font-size: inherit;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .custom-dropdown-btn:hover {
+    border-color: var(--mr-orange);
+  }
+  .custom-dropdown-btn:focus {
+    outline: none;
+    border-color: var(--mr-orange);
+    box-shadow: var(--mr-focus-ring);
+  }
+  .custom-dropdown-btn-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .custom-dropdown-caret {
+    flex-shrink: 0;
+    color: var(--mr-muted);
+    font-size: 0.75em;
+  }
+  .custom-dropdown-menu {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    margin-top: 4px;
+    background: var(--mr-card-bg);
+    border: 1px solid var(--mr-border);
+    border-radius: 6px;
+    box-shadow: var(--mr-shadow-md);
+    padding: 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    z-index: 20;
+    min-width: 100%;
+    max-height: 260px;
+    overflow-y: auto;
+  }
+  .custom-dropdown-menu.hidden {
+    display: none;
+  }
+  .custom-dropdown-option {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    background: transparent;
+    color: var(--mr-text);
+    border: none;
+    border-radius: 4px;
+    padding: 5px 10px;
+    cursor: pointer;
+    font-family: "Roboto", sans-serif;
+    font-size: inherit;
+    text-align: left;
+    white-space: nowrap;
+  }
+  .custom-dropdown-option:hover {
+    background: var(--mr-bg-alt);
+  }
+  .custom-dropdown.disabled .custom-dropdown-btn {
+    opacity: 0.6;
+    cursor: default;
   }
 
   /* Extra breathing room above a button row that'd otherwise crowd
@@ -1671,15 +1918,13 @@
   }
 
   #loadProfileSelect {
-    font-family: "Roboto", sans-serif;
+    max-width: 320px;
+  }
+
+  #loadProfileSelect .custom-dropdown-btn {
+    width: 100%;
     font-size: 0.95em;
     padding: 6px 8px;
-    border-radius: 6px;
-    border: 1px solid var(--mr-border);
-    background: var(--mr-bg-alt);
-    color: var(--mr-text);
-    max-width: 320px;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
   }
 
   .status-line {
@@ -1688,6 +1933,34 @@
     min-height: 1.2em;
     margin: 6px 0;
     color: var(--mr-muted);
+  }
+
+  /* Rank badge/total points shown under MossRanking Sync once synced -
+     see mossProfileStats/updateMossProfileStats. */
+  .moss-profile-stats {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 8px;
+  }
+
+  .moss-profile-stats.hidden {
+    display: none;
+  }
+
+  .moss-rank-badge {
+    height: 40px;
+    width: auto;
+  }
+
+  .moss-rank-badge.hidden {
+    display: none;
+  }
+
+  .moss-profile-stats-text {
+    font-size: 0.9em;
+    color: var(--mr-text);
+    line-height: 1.4;
   }
 
   /* The call-to-action banner above MossRanking Sync, shown once at least
@@ -1920,6 +2193,10 @@
     line-height: 1.4;
   }
 
+  .glance-new-badge {
+    flex-shrink: 0;
+  }
+
   .how-to-steps {
     margin: 0;
     padding-left: 0;
@@ -2062,12 +2339,17 @@
       <input type="text" id="mossProfileInput" placeholder="MossRanking username, user ID, or profile link">
       <button id="syncBtn" class="copy-btn">Sync PBs</button>
       <button id="saveProfileBtn" class="copy-btn" disabled>Save Player Profile</button>
-      <select id="loadProfileSelect">
-        <option value="">Load Profile</option>
-      </select>
+      <span id="loadProfileSelectMount"></span>
     </div>
     <p class="how-to-note">Enter MossRanking username, user ID, or just paste the link to your profile!</p>
     <div id="syncStatus" class="status-line"></div>
+    <div id="mossProfileStats" class="moss-profile-stats hidden">
+      <img id="mossRankBadgeImg" class="moss-rank-badge" alt="Rank badge">
+      <div class="moss-profile-stats-text">
+        <div>Rank <span id="mossOverallRank">-</span></div>
+        <div><span id="mossTotalPoints">-</span> points</div>
+      </div>
+    </div>
   </section>
 
   <section id="howToSection">
@@ -2117,13 +2399,7 @@
       </div>
       <div class="link-row example-run-row">
         <label for="obsPreviewExampleSelect">Example Run</label>
-        <select id="obsPreviewExampleSelect">
-          <option value="any">Any%</option>
-          <option value="anyHell">Chain Hell%</option>
-          <option value="max">Max Any%</option>
-          <option value="maxHell">Max Chain Hell%</option>
-          <option value="noTpNoGoldHauntedMaxPacifistChainHell">No TP No Gold Haunted Max Pacifist Chain Hell%</option>
-        </select>
+        <span id="obsPreviewExampleSelectMount"></span>
       </div>
       <button type="button" class="copy-btn customize-toggle secondary-btn">Customize Layout</button>
       <div class="link-opts customize-body hidden">
@@ -2158,7 +2434,6 @@
           <label><input type="checkbox" id="obsLivesplitAnimationsCheck"> Enable Animations?</label>
           <div class="dynamic-splits-row">
             <label><input type="checkbox" id="obsDynamicSplitsCheck"> Dynamic Splits?</label>
-            <span class="new-badge">New</span>
           </div>
           <span class="inline-hint dynamic-splits-hint">Shows PB splits, switches to WR whenever you're ahead of WR pace (mines excluded)</span>
         </div>
@@ -2183,21 +2458,11 @@
         <label><input type="checkbox" id="obsLivesplitIncludeIlCheck" title="Olmec/Worm/Mothership/Yama/City of Gold"> Include IL Splits?</label>
         <label><input type="checkbox" id="obsLivesplitHideMinuteZeroCheck" title="e.g. 0:28 shows as 28"> Hide 0:?</label>
         <div class="livesplit-controls livesplit-controls-stacked">
-          <label for="obsLivesplitAccuracySelect"><span class="livesplit-control-label">Accuracy</span>
-            <select id="obsLivesplitAccuracySelect">
-              <option value="seconds">Seconds (1s)</option>
-              <option value="tenths">Tenths (0.1s)</option>
-              <option value="hundredths">Hundredths (0.01s)</option>
-              <option value="thousandths">Thousandths (0.001s)</option>
-            </select>
+          <label><span class="livesplit-control-label">Accuracy</span>
+            <span id="obsLivesplitAccuracySelectMount"></span>
           </label>
-          <label for="obsLivesplitDeltaSelect"><span class="livesplit-control-label">Delta</span>
-            <select id="obsLivesplitDeltaSelect">
-              <option value="seconds">Seconds (1s)</option>
-              <option value="tenths">Tenths (0.1s)</option>
-              <option value="hundredths">Hundredths (0.01s)</option>
-              <option value="thousandths">Thousandths (0.001s)</option>
-            </select>
+          <label><span class="livesplit-control-label">Delta</span>
+            <span id="obsLivesplitDeltaSelectMount"></span>
           </label>
         </div>
       </div>
@@ -2245,6 +2510,160 @@
       </div>
   </section>
 
+  <section id="extrasSection">
+    <h2>Extras</h2>
+      <button type="button" class="copy-btn customize-toggle secondary-btn">Manual Shop Tracker</button>
+      <div class="customize-body hidden">
+      <p class="how-to-note">Copy link into OBS browser source. Set your global hotkeys here. Add Run total/Wins from the session tracker.</p>
+      <div class="link-row">
+        <input type="text" id="shopCounterLinkInput" readonly>
+        <button id="copyShopCounterLinkBtn" class="copy-btn icon-btn" title="Copy" aria-label="Copy">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+          </svg>
+        </button>
+      </div>
+      <h3 class="hotkey-table-label">Shop Mode</h3>
+      <div class="link-opts-vertical">
+        <label>Combos: <span id="shopComboModeSelectMount"></span></label>
+      </div>
+      <h3 class="hotkey-table-label">Overlay Rows</h3>
+      <div class="link-opts-vertical">
+        <label><input type="checkbox" id="showRunTotalCheck" checked> Include run total?</label>
+        <label><input type="checkbox" id="showWinsCheck" checked> Include wins?</label>
+        <label><input type="checkbox" id="showJtcRunsSinceCheck" checked> Include runs since last "<span class="jtc-label-dropdown" id="jtcRunsSinceLabelDropdown">
+            <button type="button" class="jtc-label-dropdown-btn" id="jtcRunsSinceLabelBtn" aria-haspopup="true" aria-expanded="false">
+              <span class="hotkey-combo-icons" id="jtcRunsSinceLabelBtnIcons">
+                <img src="combo_jetpack.png" alt="Jetpack">
+                <img src="combo_teleporter.png" alt="Teleporter" data-combo-slot="variable">
+                <img src="combo_compass.png" alt="Compass">
+              </span>
+              <span class="jtc-label-dropdown-text" id="jtcRunsSinceLabelBtnText" style="display:none;"></span>
+              <span class="jtc-label-dropdown-caret">&#9662;</span>
+            </button>
+            <div class="jtc-label-dropdown-menu hidden" id="jtcRunsSinceLabelMenu">
+              <button type="button" class="jtc-label-option" data-value="icons">
+                <span class="hotkey-combo-icons">
+                  <img src="combo_jetpack.png" alt="Jetpack">
+                  <img src="combo_teleporter.png" alt="Teleporter" data-combo-slot="variable">
+                  <img src="combo_compass.png" alt="Compass">
+                </span>
+              </button>
+              <button type="button" class="jtc-label-option" data-value="trifecta">Trifecta</button>
+              <button type="button" class="jtc-label-option" data-value="god_shop">God Shop</button>
+            </div>
+          </span>"?</label>
+        <label>Run/Win Totals above or below?
+          <span id="totalsPositionSelectMount"></span>
+        </label>
+      </div>
+      <button type="button" class="copy-btn customize-toggle secondary-btn">Hotkeys</button>
+      <div class="customize-body hidden">
+      <table id="comboHotkeysTable" class="hotkey-table">
+        <thead>
+          <tr><th>Shop Combo</th><th>-1</th><th>+1</th></tr>
+        </thead>
+        <tbody id="comboHotkeysTeleporterRows">
+          <tr>
+            <td><div class="hotkey-combo-icons"><img src="combo_teleporter.png" alt="Teleporter"></div></td>
+            <td><button type="button" class="copy-btn hotkey-bind-btn" data-action="teleporter_minus">Unbound</button></td>
+            <td><button type="button" class="copy-btn hotkey-bind-btn" data-action="teleporter_plus">Unbound</button></td>
+          </tr>
+          <tr>
+            <td><div class="hotkey-combo-icons"><img src="combo_teleporter.png" alt="Teleporter"><img src="combo_compass.png" alt="Compass"></div></td>
+            <td><button type="button" class="copy-btn hotkey-bind-btn" data-action="teleporter_compass_minus">Unbound</button></td>
+            <td><button type="button" class="copy-btn hotkey-bind-btn" data-action="teleporter_compass_plus">Unbound</button></td>
+          </tr>
+          <tr>
+            <td><div class="hotkey-combo-icons"><img src="combo_jetpack.png" alt="Jetpack"><img src="combo_teleporter.png" alt="Teleporter"></div></td>
+            <td><button type="button" class="copy-btn hotkey-bind-btn" data-action="jetpack_teleporter_minus">Unbound</button></td>
+            <td><button type="button" class="copy-btn hotkey-bind-btn" data-action="jetpack_teleporter_plus">Unbound</button></td>
+          </tr>
+          <tr>
+            <td><div class="hotkey-combo-icons"><img src="combo_jetpack.png" alt="Jetpack"><img src="combo_teleporter.png" alt="Teleporter"><img src="combo_compass.png" alt="Compass"></div></td>
+            <td><button type="button" class="copy-btn hotkey-bind-btn" data-action="jetpack_teleporter_compass_minus">Unbound</button></td>
+            <td><button type="button" class="copy-btn hotkey-bind-btn" data-action="jetpack_teleporter_compass_plus">Unbound</button></td>
+          </tr>
+          <tr>
+            <td><div class="hotkey-combo-icons"><span class="reset-row-label">Reset</span><img src="combo_jetpack.png" alt="Jetpack"><img src="combo_teleporter.png" alt="Teleporter"><img src="combo_compass.png" alt="Compass"></div></td>
+            <td colspan="2"><button type="button" class="copy-btn hotkey-bind-btn" data-action="jtc_runs_since_reset">Unbound</button></td>
+          </tr>
+        </tbody>
+        <tbody id="comboHotkeysNoTeleporterRows" class="hidden">
+          <tr>
+            <td><div class="hotkey-combo-icons"><img src="combo_jetpack.png" alt="Jetpack"></div></td>
+            <td><button type="button" class="copy-btn hotkey-bind-btn" data-action="jetpack_minus">Unbound</button></td>
+            <td><button type="button" class="copy-btn hotkey-bind-btn" data-action="jetpack_plus">Unbound</button></td>
+          </tr>
+          <tr>
+            <td><div class="hotkey-combo-icons"><img src="combo_jetpack.png" alt="Jetpack"><img src="combo_mattock.png" alt="Mattock"></div></td>
+            <td><button type="button" class="copy-btn hotkey-bind-btn" data-action="jetpack_mattock_minus">Unbound</button></td>
+            <td><button type="button" class="copy-btn hotkey-bind-btn" data-action="jetpack_mattock_plus">Unbound</button></td>
+          </tr>
+          <tr>
+            <td><div class="hotkey-combo-icons"><img src="combo_jetpack.png" alt="Jetpack"><img src="combo_mattock.png" alt="Mattock"><img src="combo_compass.png" alt="Compass"></div></td>
+            <td><button type="button" class="copy-btn hotkey-bind-btn" data-action="jetpack_mattock_compass_minus">Unbound</button></td>
+            <td><button type="button" class="copy-btn hotkey-bind-btn" data-action="jetpack_mattock_compass_plus">Unbound</button></td>
+          </tr>
+          <tr>
+            <td><div class="hotkey-combo-icons"><span class="reset-row-label">Reset</span><img src="combo_jetpack.png" alt="Jetpack"><img src="combo_mattock.png" alt="Mattock"><img src="combo_compass.png" alt="Compass"></div></td>
+            <td colspan="2"><button type="button" class="copy-btn hotkey-bind-btn" data-action="jtc_runs_since_reset">Unbound</button></td>
+          </tr>
+        </tbody>
+      </table>
+      </div>
+      </div>
+
+      <button type="button" class="copy-btn customize-toggle secondary-btn">Moss Points Milestones</button>
+      <div class="customize-body hidden">
+      <div class="link-row">
+        <input type="text" id="mossMilestoneLinkInput" readonly>
+        <button id="copyMossMilestoneLinkBtn" class="copy-btn icon-btn" title="Copy" aria-label="Copy">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+          </svg>
+        </button>
+      </div>
+
+      <button type="button" class="copy-btn customize-toggle secondary-btn">Test</button>
+      <div class="customize-body hidden">
+      <div class="estimate-form-row">
+        <span class="estimate-form-label">Test Gem</span>
+        <span id="testGemSelectMount"></span>
+      </div>
+      <div class="estimate-form-row">
+        <span class="estimate-form-label">Test Background</span>
+        <span id="testBgSelectMount"></span>
+      </div>
+      <div class="estimate-form-row">
+        <span class="estimate-form-label">Test Scenario</span>
+        <span id="testScenarioSelectMount"></span>
+      </div>
+      <button type="button" id="sendTestScenarioBtn" class="copy-btn secondary-btn">Send Test</button>
+      </div>
+
+      <button type="button" id="viewMossMilestoneQueueBtn" class="copy-btn customize-toggle secondary-btn">View Milestone Queue (<span id="mossMilestoneQueueCount">0</span>)</button>
+      <div class="customize-body hidden">
+      <div id="mossMilestoneQueueList"></div>
+      </div>
+      </div>
+
+      <button type="button" class="copy-btn customize-toggle secondary-btn">BRB Screen</button>
+      <div class="customize-body hidden">
+      <div class="link-row">
+        <input type="text" id="brbScreenLinkInput" readonly>
+        <button id="copyBrbScreenLinkBtn" class="copy-btn icon-btn" title="Copy" aria-label="Copy">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+          </svg>
+        </button>
+      </div>
+      </div>
+  </section>
+
   <section id="pbSection">
     <h2>
       <span>Personal Bests</span>
@@ -2262,29 +2681,12 @@
       <div class="estimate-form-heading">Which Olmec fight should we assume from your PBs?</div>
       <div class="estimate-form-row">
         <span class="estimate-form-label">Low%</span>
-        <select id="lowPctOlmecSelect">
-          <option value="" selected>Choose...</option>
-          <option value="23">Stomp Cook (23s)</option>
-          <option value="25">Hypermodern (25s)</option>
-          <option value="28">Half Modern (28s)</option>
-          <option value="30">OG 4 Bomb (30s)</option>
-          <option value="35">&lt;4 Bombs (35s)</option>
-          <option value="40">Slowmec (40s)</option>
-        </select>
+        <span id="lowPctOlmecSelectMount"></span>
       </div>
       <div class="estimate-form-note">including Low%, Max Low%, No Gold Low%, etc</div>
       <div class="estimate-form-row">
         <span class="estimate-form-label">Any%</span>
-        <select id="anyPctOlmecSelect">
-          <option value="" selected>Choose...</option>
-          <option value="20">Optimal Teleporter Fight (20s)</option>
-          <option value="23">Stomp Cook (23s)</option>
-          <option value="25">Hypermodern (25s)</option>
-          <option value="28">Half Modern (28s)</option>
-          <option value="30">OG 4 Bomb (30s)</option>
-          <option value="35">&lt;4 Bombs (35s)</option>
-          <option value="40">Slowmec (40s)</option>
-        </select>
+        <span id="anyPctOlmecSelectMount"></span>
       </div>
       <div class="estimate-form-note">including Any%, Max Any%, No Gold%, etc</div>
       <div class="estimate-form-row">
@@ -2332,6 +2734,125 @@
 
 <script>
 (function () {
+  // "change all dragdowns to that custom one" - a generic version of the
+  // from-scratch button+menu widget built for "Include runs since last
+  // ___?" (see .jtc-label-dropdown's own CSS comment for why native
+  // <select> wasn't used there). Used here for every OTHER dropdown too,
+  // purely for a consistent look - these don't need sprite icons, just
+  // plain text options.
+  //
+  // Mimics a native <select> closely enough that existing call sites
+  // don't need to change: the returned element has a .value getter/
+  // setter (so `el.value` and `el.value = x` both work), and clicking an
+  // option (never a programmatic .value= assignment, same as a real
+  // <select>) dispatches a bubbling "change" event, so
+  // `el.addEventListener("change", fn)` keeps working unchanged.
+  //
+  // options: [{ value, label }, ...]. initialValue defaults to the first
+  // option's value if omitted/not found, same as a <select> with no
+  // explicit `selected` option defaulting to its first <option>.
+  function buildCustomDropdown(id, options, initialValue) {
+    const wrap = document.createElement("span");
+    wrap.className = "custom-dropdown";
+    wrap.id = id;
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "custom-dropdown-btn";
+    btn.setAttribute("aria-haspopup", "true");
+    btn.setAttribute("aria-expanded", "false");
+
+    const btnLabel = document.createElement("span");
+    btnLabel.className = "custom-dropdown-btn-label";
+
+    const caret = document.createElement("span");
+    caret.className = "custom-dropdown-caret";
+    caret.innerHTML = "&#9662;";
+
+    btn.appendChild(btnLabel);
+    btn.appendChild(caret);
+
+    const menu = document.createElement("div");
+    menu.className = "custom-dropdown-menu hidden";
+
+    wrap.appendChild(btn);
+    wrap.appendChild(menu);
+
+    let currentOptions = options;
+    let currentValue = (initialValue != null && options.some((o) => o.value === initialValue))
+      ? initialValue
+      : (options.length ? options[0].value : "");
+
+    function renderLabel() {
+      const opt = currentOptions.find((o) => o.value === currentValue);
+      btnLabel.textContent = opt ? opt.label : "";
+    }
+
+    function closeMenu() {
+      menu.classList.add("hidden");
+      btn.setAttribute("aria-expanded", "false");
+    }
+
+    function renderMenu() {
+      menu.innerHTML = "";
+      currentOptions.forEach((opt) => {
+        const optBtn = document.createElement("button");
+        optBtn.type = "button";
+        optBtn.className = "custom-dropdown-option";
+        optBtn.dataset.value = opt.value;
+        optBtn.textContent = opt.label;
+        optBtn.addEventListener("click", () => {
+          const changed = currentValue !== opt.value;
+          currentValue = opt.value;
+          renderLabel();
+          closeMenu();
+          if (changed) wrap.dispatchEvent(new Event("change", { bubbles: true }));
+        });
+        menu.appendChild(optBtn);
+      });
+    }
+
+    btn.addEventListener("click", () => {
+      if (wrap.classList.contains("disabled")) return;
+      const isOpen = !menu.classList.contains("hidden");
+      if (isOpen) {
+        closeMenu();
+      } else {
+        menu.classList.remove("hidden");
+        btn.setAttribute("aria-expanded", "true");
+      }
+    });
+
+    // Click-outside-closes, same pattern a native <select> gives you for free.
+    document.addEventListener("click", (e) => {
+      if (!wrap.contains(e.target)) closeMenu();
+    });
+
+    Object.defineProperty(wrap, "value", {
+      get() { return currentValue; },
+      set(v) {
+        currentValue = v;
+        renderLabel();
+      },
+    });
+
+    // Lets a dynamic dropdown (e.g. "Load Profile", "Copy splits from...")
+    // rebuild its option list in place without losing its identity/
+    // listeners the way replacing the whole element would.
+    wrap.setOptions = (opts, keepValue) => {
+      currentOptions = opts;
+      if (!keepValue || !opts.some((o) => o.value === currentValue)) {
+        currentValue = opts.length ? opts[0].value : "";
+      }
+      renderMenu();
+      renderLabel();
+    };
+
+    renderMenu();
+    renderLabel();
+    return wrap;
+  }
+
   const urlParams = new URLSearchParams(location.search);
   if (urlParams.has("transparent")) {
     document.body.classList.add("transparent");
@@ -2429,6 +2950,39 @@
   const PROFILE_STORAGE_KEY = "pbTracker.mossProfile";
   const SYNCED_USERNAME_KEY = "pbTracker.syncedUsername";
   let syncedUsername = localStorage.getItem(SYNCED_USERNAME_KEY) || null;
+  // Rank badge/overall rank/total points shown under MossRanking Sync -
+  // see updateMossProfileStats below. Persisted the same way as
+  // syncedUsername itself so the last synced profile's stats survive a
+  // reload instead of vanishing until the next manual sync.
+  const SYNCED_RANK_KEY = "pbTracker.syncedRank";
+  const SYNCED_RANK_BADGE_KEY = "pbTracker.syncedRankBadge";
+  const SYNCED_TOTAL_POINTS_KEY = "pbTracker.syncedTotalPoints";
+  // The player immediately above on the Moss Total leaderboard (rank - 1)
+  // as of the last real sync - used to detect "passed a player" the
+  // instant a new PB's estimated point gain crosses their total (see
+  // estimateMossPointDelta/checkMossMilestones). Cleared out (both keys
+  // removed) whenever a sync comes back with the user already at rank 1,
+  // same "only touch what this sync actually returned" rule as the rest
+  // of this block - see the MossRankingSynced handler.
+  const SYNCED_ABOVE_NAME_KEY = "pbTracker.syncedAboveName";
+  const SYNCED_ABOVE_POINTS_KEY = "pbTracker.syncedAbovePoints";
+  // The numeric MossRanking user id resolved by the last full sync -
+  // persisted so a lightweight "RefreshMossTotal" (see
+  // maybeRecordSessionPb/ws.onmessage's own handler for it) never has to
+  // re-resolve a username/profile URL through the site's own search, just
+  // to re-scrape mosstotal.php for a fresher rank/abovePoints.
+  const SYNCED_USER_ID_KEY = "pbTracker.syncedUserId";
+  let syncedRank = localStorage.getItem(SYNCED_RANK_KEY) || null;
+  let syncedRankBadge = localStorage.getItem(SYNCED_RANK_BADGE_KEY) || null;
+  let syncedTotalPoints = localStorage.getItem(SYNCED_TOTAL_POINTS_KEY) || null;
+  let syncedAboveName = localStorage.getItem(SYNCED_ABOVE_NAME_KEY) || null;
+  let syncedAbovePoints = localStorage.getItem(SYNCED_ABOVE_POINTS_KEY) || null;
+  let syncedUserId = localStorage.getItem(SYNCED_USER_ID_KEY) || null;
+  // Leaderboard standings (overall rank/abovePoints) drift as OTHER
+  // players keep earning points too, unlike the badge ladder's fixed
+  // point thresholds - so this is refreshed once per real PB instead of
+  // only on a manual "Sync" click (see maybeRecordSessionPb/
+  // requestMossTotalRefresh).
 
   // Every other category whose route also runs all the way through Hell
   // (delivering the eggplant/udjat eye/ankh/hedjet/scepter/book of the
@@ -2581,6 +3135,42 @@
     }
   }
 
+  // Lightweight sibling of a full "SyncMossRanking" - re-scrapes just
+  // rank/abovePoints (see server.py's "RefreshMossTotal" handler) so the
+  // overall-rank estimate behind showMossRankCard's "X Moss Points to
+  // Rank Up!" text isn't working off a standings snapshot that's gone
+  // stale while OTHER players kept earning points. Fired once alongside
+  // requestPbRankProjection on every real PB (see maybeRecordSessionPb) -
+  // not on a timer/interval, and not throttled, so each new PB gets
+  // exactly one refresh.
+  function requestMossTotalRefresh() {
+    if (!syncedUserId) return;
+    if (!(ws && ws.readyState === WebSocket.OPEN)) return;
+    ws.send(JSON.stringify({ type: "RefreshMossTotal", userId: syncedUserId }));
+  }
+
+  // Pushes the current synced player card (badge/rank/points/username) to
+  // the server for brb_screen.html - its own separate OBS source, with no
+  // MossRanking sync UI of its own, so this is the only way it ever finds
+  // out who the current profile even is. Called after MossRankingSynced/
+  // MossTotalRefreshed actually update one of these fields (not on every
+  // websocket message) - see those handlers below.
+  function sendProfileCardToServer() {
+    if (!syncedUserId) return;
+    if (!(ws && ws.readyState === WebSocket.OPEN)) return;
+    ws.send(JSON.stringify({
+      type: "SaveProfileCard",
+      data: {
+        userId: syncedUserId,
+        username: syncedUsername,
+        rank: syncedRank != null ? Number(syncedRank) : null,
+        totalPoints: syncedTotalPoints != null ? Number(syncedTotalPoints) : null,
+        rankBadgeUrl: syncedRankBadge,
+        abovePoints: syncedAbovePoints != null ? Number(syncedAbovePoints) : null,
+      },
+    }));
+  }
+
   // The most recently projected rank/rating for a LIVE completion of
   // each category - keyed by category, {time, rank, rating} - separate
   // from pbs itself, which only gets the real rank/rating written in
@@ -2594,6 +3184,81 @@
   // the same category is never shown for a different, later one.
   const liveRankProjections = new Map();
 
+  // --- Moss Points milestone animations (new-PB point gain, passed-a-
+  // player, new rank tier) - see renderMossMilestoneBanner and
+  // checkMossMilestones below for the actual trigger/render logic. This
+  // block is just the point-delta math itself, built straight from
+  // MossRanking's own documented formula (Rating Points + Completion
+  // Bonus + Performance Bonus per category, non-Main leaderboards'
+  // category total divided by 10) using data this app already has -
+  // same "instant local estimate" precedent as liveRankProjections
+  // itself, since the real mossranking.com site only reflects a run
+  // within ~10 minutes of it being manually uploaded there.
+  const MAIN_CHALLENGE_GROUP = "Main Challenge";
+  function parseRatingPct(ratingStr) {
+    if (!ratingStr) return null;
+    const m = /([\d.]+)\s*%/.exec(ratingStr);
+    return m ? parseFloat(m[1]) : null;
+  }
+  // oldRatingPct/hadPriorPb describe the category's state the INSTANT
+  // BEFORE this completion (captured in maybeRecordSessionPb, before any
+  // save overwrites it - see pendingMossDeltaContext) - not pb.rating by
+  // the time this resolves, which may already be the new value if the
+  // player clicked "Save PB & Splits" in the meantime. group is whichever
+  // PROFILE_GROUPS group scrape_profile found this category under last
+  // time it was actually synced (pb.group) - unknowable for a category
+  // with no prior PB at all, so a never-before-seen category falls back
+  // to "Main Speed" (what every ordinary timed full-game category is),
+  // same "estimate, not gospel" standing as the rest of this feature.
+  function estimateMossPointDelta(oldRatingPct, newRatingPct, group, hadPriorPb) {
+    if (newRatingPct == null) return 0;
+    const isMainChallenge = group === MAIN_CHALLENGE_GROUP;
+    const isSubRanking = !!group && !group.startsWith("Main");
+    const rMax = isMainChallenge ? 10000 : 100000;
+    const cBonus = isMainChallenge ? 90000 : 5000;
+    const oldR = hadPriorPb && oldRatingPct != null ? (oldRatingPct / 100) * rMax : 0;
+    const newR = (newRatingPct / 100) * rMax;
+    const deltaR = newR - oldR;
+    const deltaC = hadPriorPb ? 0 : cBonus;
+    const oldHadP = hadPriorPb && !isMainChallenge && oldRatingPct != null && oldRatingPct >= 20;
+    const newHasP = !isMainChallenge && newRatingPct >= 20;
+    const deltaP = newHasP && !oldHadP ? 5000 : 0;
+    let delta = deltaR + deltaC + deltaP;
+    if (isSubRanking) delta = delta / 10;
+    return Math.round(delta);
+  }
+
+  // category -> {time, oldRatingPct, group, hadPriorPb}, set only when the
+  // player actually clicks "Save PB & Splits" for a detected session PB
+  // (see that button's own handler) - NOT at detection time. Overlays
+  // (moss_milestone.html/brb_screen.html) must only ever update once the
+  // player has actually confirmed a PB is real and worth saving; dismissing
+  // a detected PB instead must leave them completely untouched, which this
+  // being unset unless/until Save is clicked guarantees. oldRatingPct/
+  // group/hadPriorPb still come from a snapshot taken back at the instant
+  // the completion was first detected (see sessionPbs' own entry fields),
+  // not read fresh here - by the time Save is clicked, pbs[category] is
+  // about to be (or already was) overwritten with this same unsynced PB,
+  // so reading it fresh here would compare the new time against itself.
+  // Consumed (and deleted) the moment the matching PbRankProjected
+  // response lands, matched by time so a later, different completion of
+  // the same category never resolves against a stale context meant for an
+  // earlier one.
+  const pendingMossDeltaContext = new Map();
+  // Running total of estimated Moss Points gained this session that the
+  // real mossranking.com site doesn't know about yet (no manual upload +
+  // resync has happened since) - added on top of syncedTotalPoints to
+  // show/compare an up-to-date estimate. Deliberately NOT persisted - a
+  // fresh page load has no session to carry an unconfirmed estimate over
+  // from, and the next real sync (see the MossRankingSynced handler)
+  // replaces this with the server's own authoritative number anyway.
+  let unsyncedMossPointsDelta = 0;
+  // Same idea as unsyncedMossPointsDelta, but for the ordinal rank number
+  // shown on the rank card: decremented by 1 each time a "justPassed"
+  // crossing happens (see the PbRankProjected handler), reset to 0
+  // whenever a real sync hands back an authoritative syncedRank.
+  let unsyncedMossRankDelta = 0;
+
   let pbs = loadPBs();
   let currentCategory = null;
   // The in-progress run's live per-area/per-level data, from HD Toolbox's
@@ -2601,6 +3266,16 @@
   // liveSplitsFromRunState) - null whenever HD Toolbox/that feed isn't
   // connected, same as currentCategory.
   let currentRunState = null;
+  // Mirrors the live isOlmec flag off currentRunState.isOlmec, but survives
+  // the "Category" branch's lobby-reset (currentRunState = null) below -
+  // that reset fires on ANY non-hell-to-non-hell reclassification, which
+  // during Olmec warp-practice is most of them (HD Toolbox's classifier
+  // has almost no run data to disambiguate categories from, so it
+  // reclassifies often) - so currentRunState is routinely null at the
+  // exact moment renderDisplay/isCurrentlyOnOlmec need it. Updated
+  // straight off the Session feed instead, same raw per-poll fact either
+  // way, just not wiped by a reset that's about stale run data, not this.
+  let lastKnownIsOlmec = false;
   // { category, time } once the current run has crossed its finish line,
   // frozen at that instant - see nextCompletedRunSnapshot for why this
   // can't just be read live off currentRunState.time on every render.
@@ -2700,7 +3375,54 @@
       ws.send(JSON.stringify({ type: "SaveWrSplits", data: wrSplits }));
     }
   }
+
+  // World Records glance's own "New" badge (renderWorldRecordsGlance) -
+  // unlike a PB, a WR entry from Moss Ranking carries no date of its own
+  // (see WORLD_RECORDS' shape), so "recently updated" has to be tracked
+  // here instead: a category -> last-changed-timestamp map, written only
+  // when a "WorldRecordsRefreshed" refresh actually reports that category
+  // in its changes list. Persisted across reloads the same way wrSplits
+  // is, so the badge survives a dashboard restart within the window.
+  const WR_RECENT_CHANGES_STORAGE_KEY = "pbTracker.wrRecentChanges";
+  function loadWrRecentChanges() {
+    try {
+      const raw = localStorage.getItem(WR_RECENT_CHANGES_STORAGE_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch (e) {
+      return {};
+    }
+  }
+  function saveWrRecentChanges(map) {
+    localStorage.setItem(WR_RECENT_CHANGES_STORAGE_KEY, JSON.stringify(map));
+  }
+  let wrRecentChanges = loadWrRecentChanges();
+
+  const RECENT_WR_BADGE_DAYS = 3;
+  function isRecentWrChange(category) {
+    const ts = wrRecentChanges[category];
+    if (!ts) return false;
+    const diffDays = (Date.now() - ts) / 86400000;
+    return diffDays >= 0 && diffDays <= RECENT_WR_BADGE_DAYS;
+  }
   let wrSplits = loadWrSplits();
+
+  // The per-level breakdown that rides along with wrSplits whenever "Load
+  // WR Splits" is clicked (see the "WrSplitsLoaded"/"WrSplitsUpdated"
+  // handlers below and server.py's "LoadDefaultWrSplits") - same areas[]
+  // shape as a PB's own levelBreakdown (see maybeRecordSessionPb), just
+  // keyed by category instead of living on one pbs[name] entry, and never
+  // hand-edited (no "SaveWrLevelBreakdown" - it only ever arrives wholesale
+  // from the bundled default_wr_level_breakdown.json).
+  const WR_LEVEL_BREAKDOWN_STORAGE_KEY = "pbTracker.wrLevelBreakdown";
+  function loadWrLevelBreakdown() {
+    try {
+      const raw = localStorage.getItem(WR_LEVEL_BREAKDOWN_STORAGE_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch (e) {
+      return {};
+    }
+  }
+  let wrLevelBreakdown = loadWrLevelBreakdown();
 
   // The HD Toolbox category tracker sometimes misreports a category - e.g.
   // it occasionally shows "No Gold Any" / "No Gold Any%", which isn't a
@@ -2942,6 +3664,23 @@
     const d = new Date(timestampMs);
     const pad = (n) => String(n).padStart(2, "0");
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }
+
+  // Show PBs' own "New" badge (renderPBGlance) - a PB counts as recently
+  // updated if pb.date (the real day it was accomplished, same field
+  // formatDate/formatDateForStorage above read/write) is within this many
+  // days of today, not just literally today, so it doesn't vanish the
+  // moment you next open the dashboard.
+  const RECENT_PB_BADGE_DAYS = 3;
+  function isRecentPbDate(dateStr) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
+    if (!m) return false;
+    const [, year, month, day] = m;
+    const pbDate = new Date(Number(year), Number(month) - 1, Number(day));
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const diffDays = Math.round((today - pbDate) / 86400000);
+    return diffDays >= 0 && diffDays <= RECENT_PB_BADGE_DAYS;
   }
 
   function computeHellEntry(splits) {
@@ -3384,6 +4123,22 @@
     currentProfileName.textContent = syncedUsername || "None";
   }
   updateCurrentProfileDisplay();
+  const mossProfileStats = document.getElementById("mossProfileStats");
+  const mossRankBadgeImg = document.getElementById("mossRankBadgeImg");
+  const mossOverallRank = document.getElementById("mossOverallRank");
+  const mossTotalPoints = document.getElementById("mossTotalPoints");
+  function updateMossProfileStats() {
+    if (!syncedRankBadge && !syncedRank && !syncedTotalPoints) {
+      mossProfileStats.classList.add("hidden");
+      return;
+    }
+    mossProfileStats.classList.remove("hidden");
+    mossRankBadgeImg.classList.toggle("hidden", !syncedRankBadge);
+    if (syncedRankBadge) mossRankBadgeImg.src = syncedRankBadge;
+    mossOverallRank.textContent = syncedRank ? `#${syncedRank}` : "-";
+    mossTotalPoints.textContent = syncedTotalPoints ? Number(syncedTotalPoints).toLocaleString() : "-";
+  }
+  updateMossProfileStats();
   const sessionPbBanner = document.getElementById("sessionPbBanner");
   const sessionPbBannerText = document.getElementById("sessionPbBannerText");
   const reviewSessionPbsBtn = document.getElementById("reviewSessionPbsBtn");
@@ -3397,6 +4152,23 @@
   // thousandths precision), levelBreakdown (deep-cloned run_state.areas
   // at the moment it completed), detectedAt}.
   let sessionPbs = [];
+  // Guards maybeRecordSessionPb against re-firing for a completion it
+  // already processed - confirmed live: a reload or websocket reconnect
+  // (the server replays its cached latest category/session message on
+  // every new connection - see server.py's ws_handler) hands
+  // completedRunSnapshot a fresh object for the SAME already-finished run
+  // the instant completedRunSnapshot itself resets to null on page load,
+  // which nextCompletedRunSnapshot/the completedRunSnapshot !== check in
+  // renderDisplay can't tell apart from a genuinely new completion -
+  // without this, every reconnect re-recorded the same session PB and
+  // re-sent its "MossMilestone" (duplicate dashboard entries, duplicate
+  // Moss Points credited once the overlay actually plays them). Persisted
+  // (not just an in-memory var) so it survives the very reload/reconnect
+  // it's guarding against. category + the exact completion time (to the
+  // millisecond) is specific enough that two genuinely different
+  // completions could never collide.
+  const LAST_SESSION_PB_KEY = "pbTracker.lastSessionPbKey";
+  let lastSessionPbKey = localStorage.getItem(LAST_SESSION_PB_KEY);
   const pbGlance = document.getElementById("pbGlance");
   const pbGlanceFilterRow = document.getElementById("pbGlanceFilterRow");
   const pbGlanceHint = document.getElementById("pbGlanceHint");
@@ -3415,8 +4187,25 @@
   wrMainSpeedOnlyCheck.checked = localStorage.getItem(WR_MAIN_SPEED_ONLY_KEY) === "1";
   const estimateSplitsBtn = document.getElementById("estimateSplitsBtn");
   const estimateSplitsForm = document.getElementById("estimateSplitsForm");
-  const lowPctOlmecSelect = document.getElementById("lowPctOlmecSelect");
-  const anyPctOlmecSelect = document.getElementById("anyPctOlmecSelect");
+  const OLMEC_FIGHT_BASE_OPTIONS = [
+    { value: "23", label: "Stomp Cook (23s)" },
+    { value: "25", label: "Hypermodern (25s)" },
+    { value: "28", label: "Half Modern (28s)" },
+    { value: "30", label: "OG 4 Bomb (30s)" },
+    { value: "35", label: "<4 Bombs (35s)" },
+    { value: "40", label: "Slowmec (40s)" },
+  ];
+  const lowPctOlmecSelect = buildCustomDropdown("lowPctOlmecSelect", [
+    { value: "", label: "Choose..." },
+    ...OLMEC_FIGHT_BASE_OPTIONS,
+  ]);
+  document.getElementById("lowPctOlmecSelectMount").replaceWith(lowPctOlmecSelect);
+  const anyPctOlmecSelect = buildCustomDropdown("anyPctOlmecSelect", [
+    { value: "", label: "Choose..." },
+    { value: "20", label: "Optimal Teleporter Fight (20s)" },
+    ...OLMEC_FIGHT_BASE_OPTIONS,
+  ]);
+  document.getElementById("anyPctOlmecSelectMount").replaceWith(anyPctOlmecSelect);
   const confirmEstimateBtn = document.getElementById("confirmEstimateBtn");
   const estimateStatus = document.getElementById("estimateStatus");
   const savePbSplitsFileBtn = document.getElementById("savePbSplitsFileBtn");
@@ -3424,7 +4213,8 @@
   const loadPbSplitsFileInput = document.getElementById("loadPbSplitsFileInput");
   const syncBtn = document.getElementById("syncBtn");
   const saveProfileBtn = document.getElementById("saveProfileBtn");
-  const loadProfileSelect = document.getElementById("loadProfileSelect");
+  const loadProfileSelect = buildCustomDropdown("loadProfileSelect", [{ value: "", label: "Load Profile" }]);
+  document.getElementById("loadProfileSelectMount").replaceWith(loadProfileSelect);
   const syncStatus = document.getElementById("syncStatus");
   const mossProfileInput = document.getElementById("mossProfileInput");
 
@@ -3446,8 +4236,16 @@
   const obsLivesplitShowWrDeltaCheck = document.getElementById("obsLivesplitShowWrDeltaCheck");
   const obsLivesplitIncludeIlCheck = document.getElementById("obsLivesplitIncludeIlCheck");
   const obsLivesplitHideMinuteZeroCheck = document.getElementById("obsLivesplitHideMinuteZeroCheck");
-  const obsLivesplitAccuracySelect = document.getElementById("obsLivesplitAccuracySelect");
-  const obsLivesplitDeltaSelect = document.getElementById("obsLivesplitDeltaSelect");
+  const LIVESPLIT_PRECISION_OPTIONS = [
+    { value: "seconds", label: "Seconds (1s)" },
+    { value: "tenths", label: "Tenths (0.1s)" },
+    { value: "hundredths", label: "Hundredths (0.01s)" },
+    { value: "thousandths", label: "Thousandths (0.001s)" },
+  ];
+  const obsLivesplitAccuracySelect = buildCustomDropdown("obsLivesplitAccuracySelect", LIVESPLIT_PRECISION_OPTIONS);
+  document.getElementById("obsLivesplitAccuracySelectMount").replaceWith(obsLivesplitAccuracySelect);
+  const obsLivesplitDeltaSelect = buildCustomDropdown("obsLivesplitDeltaSelect", LIVESPLIT_PRECISION_OPTIONS);
+  document.getElementById("obsLivesplitDeltaSelectMount").replaceWith(obsLivesplitDeltaSelect);
   const obsCategoryCheck = document.getElementById("obsCategoryCheck");
   const obsPbCheck = document.getElementById("obsPbCheck");
   const obsWrTimeCheck = document.getElementById("obsWrTimeCheck");
@@ -3460,7 +4258,14 @@
   const obsWrHolderCheck = document.getElementById("obsWrHolderCheck");
   const obsSplitsTotalRankCheck = document.getElementById("obsSplitsTotalRankCheck");
   const previewLevelBreakdownColumns = document.getElementById("previewLevelBreakdownColumns");
-  const obsPreviewExampleSelect = document.getElementById("obsPreviewExampleSelect");
+  const obsPreviewExampleSelect = buildCustomDropdown("obsPreviewExampleSelect", [
+    { value: "any", label: "Any%" },
+    { value: "anyHell", label: "Chain Hell%" },
+    { value: "max", label: "Max Any%" },
+    { value: "maxHell", label: "Max Chain Hell%" },
+    { value: "noTpNoGoldHauntedMaxPacifistChainHell", label: "No TP No Gold Haunted Max Pacifist Chain Hell%" },
+  ]);
+  document.getElementById("obsPreviewExampleSelectMount").replaceWith(obsPreviewExampleSelect);
   const compactSplitsCheck = document.getElementById("compactSplitsCheck");
   const compactWrSplitsCheck = document.getElementById("compactWrSplitsCheck");
   const compactCurrentSplitsCheck = document.getElementById("compactCurrentSplitsCheck");
@@ -3648,6 +4453,365 @@
   }
   wireCopyButton(copyObsLinkBtn, obsLinkInput);
   wireCopyButton(copyCompactLinkBtn, compactLinkInput);
+  document.getElementById("shopCounterLinkInput").value = `${location.origin}/combo_tally.html`;
+  wireCopyButton(document.getElementById("copyShopCounterLinkBtn"), document.getElementById("shopCounterLinkInput"));
+  document.getElementById("mossMilestoneLinkInput").value = `${location.origin}/moss_milestone.html`;
+  wireCopyButton(document.getElementById("copyMossMilestoneLinkBtn"), document.getElementById("mossMilestoneLinkInput"));
+  document.getElementById("brbScreenLinkInput").value = `${location.origin}/brb_screen.html`;
+  wireCopyButton(document.getElementById("copyBrbScreenLinkBtn"), document.getElementById("brbScreenLinkInput"));
+  // Real gem/background values scraped live off mossranking.com's own
+  // leaderboard badge images (spelunkers.mossranking.com/rank.png?game=2&
+  // bg=<bg>&rank=<gem>&spelunker=<n>) - lets the test button preview any
+  // combination without needing a real sync to show it.
+  const testGemSelect = buildCustomDropdown("testGemSelect", [
+    { value: "emerald", label: "Emerald" },
+    { value: "sapphire", label: "Sapphire" },
+    { value: "ruby", label: "Ruby" },
+    { value: "diamond", label: "Diamond" },
+    { value: "idol", label: "Supreme Grandmaster" },
+  ], "ruby");
+  document.getElementById("testGemSelectMount").replaceWith(testGemSelect);
+  const testBgSelect = buildCustomDropdown("testBgSelect", [
+    { value: "cog", label: "Cog" },
+    { value: "hell", label: "Hell" },
+    { value: "temple2", label: "Temple" },
+    { value: "mothership4", label: "Mothership" },
+    { value: "icecaves", label: "Ice Caves" },
+    { value: "worm", label: "Worm" },
+    { value: "jungle", label: "Jungle" },
+    { value: "mines", label: "Mines" },
+  ], "cog");
+  document.getElementById("testBgSelectMount").replaceWith(testBgSelect);
+  // One button, one dropdown to pick which of the 4 test sends actually
+  // fires - replaces what used to be 4 separate buttons.
+  const testScenarioSelect = buildCustomDropdown("testScenarioSelect", [
+    { value: "milestone", label: "Send Test Milestone" },
+    { value: "badge_transform", label: "Badge Transform (City of Gold → Hell)" },
+    { value: "gem_change", label: "Gem Change (Hell Emerald → Hell Sapphire)" },
+    { value: "two_pbs", label: "2 PBs Back-to-Back" },
+    { value: "no_rank_change", label: "PB, No Rank Up (Points to Next Goal)" },
+  ], "milestone");
+  document.getElementById("testScenarioSelectMount").replaceWith(testScenarioSelect);
+  const TEST_SCENARIO_SENDERS = {
+    milestone: sendTestMossMilestone,
+    badge_transform: sendTestBadgeTransform,
+    gem_change: sendTestGemChange,
+    two_pbs: sendTestTwoMossMilestones,
+    no_rank_change: sendTestNoRankChange,
+  };
+  document.getElementById("sendTestScenarioBtn").addEventListener("click", () => {
+    const send = TEST_SCENARIO_SENDERS[testScenarioSelect.value];
+    if (send) send();
+  });
+
+  // "View Milestone Queue" panel (Moss Points Milestones) -
+  // moss_milestone.html is the only thing that actually HOLDS the queue
+  // (see its own mossMilestoneQueue/mossMilestonePlayingItem); this
+  // dashboard just mirrors whatever it last reported (see the
+  // "MossMilestoneQueueState" case in ws.onmessage below) and lets you
+  // dismiss a WAITING item by sending "DismissMossMilestoneQueueItem" for
+  // it to act on - the one actually playing isn't dismissable from here
+  // (see moss_milestone.html's own dismissMossMilestoneQueueItem).
+  let mossMilestoneQueueState = { playing: null, queued: [] };
+  const mossMilestoneQueueCountEl = document.getElementById("mossMilestoneQueueCount");
+  const mossMilestoneQueueListEl = document.getElementById("mossMilestoneQueueList");
+
+  function formatMossMilestoneQueueItem(data) {
+    data = data || {};
+    const parts = [];
+    parts.push(data.category ? (data.time ? `${data.category} - ${data.time}` : data.category) : "Milestone");
+    if (data.fromPoints != null && data.toPoints != null) {
+      const gain = Math.round(data.toPoints - data.fromPoints);
+      if (gain > 0) parts.push(`+${gain.toLocaleString()}`);
+    }
+    if (data.fromRank != null && data.toRank != null && data.toRank !== data.fromRank) {
+      parts.push(`#${data.fromRank} → #${data.toRank}`);
+    }
+    return parts.join(" · ");
+  }
+
+  function renderMossMilestoneQueuePanel() {
+    const queued = mossMilestoneQueueState.queued || [];
+    const total = (mossMilestoneQueueState.playing ? 1 : 0) + queued.length;
+    mossMilestoneQueueCountEl.textContent = String(total);
+    mossMilestoneQueueListEl.innerHTML = "";
+    if (!total) {
+      const empty = document.createElement("div");
+      empty.className = "moss-queue-empty";
+      empty.textContent = "Nothing queued.";
+      mossMilestoneQueueListEl.appendChild(empty);
+      return;
+    }
+    if (mossMilestoneQueueState.playing) {
+      const row = document.createElement("div");
+      row.className = "moss-queue-row moss-queue-row-playing";
+      const text = document.createElement("span");
+      text.className = "moss-queue-row-text";
+      text.textContent = "Now Playing: " + formatMossMilestoneQueueItem(mossMilestoneQueueState.playing.data);
+      row.appendChild(text);
+      mossMilestoneQueueListEl.appendChild(row);
+    }
+    queued.forEach((item) => {
+      const row = document.createElement("div");
+      row.className = "moss-queue-row";
+      const text = document.createElement("span");
+      text.className = "moss-queue-row-text";
+      text.textContent = formatMossMilestoneQueueItem(item.data);
+      row.appendChild(text);
+      const dismissBtn = document.createElement("button");
+      dismissBtn.type = "button";
+      dismissBtn.className = "copy-btn danger-btn moss-queue-dismiss-btn";
+      dismissBtn.textContent = "Dismiss";
+      dismissBtn.addEventListener("click", () => {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ type: "DismissMossMilestoneQueueItem", data: { id: item.id } }));
+        }
+      });
+      row.appendChild(dismissBtn);
+      mossMilestoneQueueListEl.appendChild(row);
+    });
+  }
+  renderMossMilestoneQueuePanel();
+
+  // --- Shop Counter global hotkeys (request: "i want to add my own custom
+  // hot keys" + "add any user editable stuff on the localhost main page
+  // not on the overlay itself") - the overlay (combo_tally.html) is
+  // display-only; binding happens here and is sent to the server, which
+  // registers a REAL OS-level global hotkey (see server.py's
+  // COMBO_ACTION_TARGETS/_apply_combo_hotkeys) so it fires even while
+  // combo_tally.html/OBS isn't focused at all ("without the webpage open").
+  //
+  // JS KeyboardEvent.code -> the `keyboard` Python package's own hotkey
+  // name - deliberately code-based (not e.key), so e.g. Shift+1 still
+  // resolves to "1" (not "!") and the binding is layout-position-stable.
+  const CODE_TO_KEYBOARD_NAME = {
+    Digit0: "0", Digit1: "1", Digit2: "2", Digit3: "3", Digit4: "4",
+    Digit5: "5", Digit6: "6", Digit7: "7", Digit8: "8", Digit9: "9",
+    KeyA: "a", KeyB: "b", KeyC: "c", KeyD: "d", KeyE: "e", KeyF: "f",
+    KeyG: "g", KeyH: "h", KeyI: "i", KeyJ: "j", KeyK: "k", KeyL: "l",
+    KeyM: "m", KeyN: "n", KeyO: "o", KeyP: "p", KeyQ: "q", KeyR: "r",
+    KeyS: "s", KeyT: "t", KeyU: "u", KeyV: "v", KeyW: "w", KeyX: "x",
+    KeyY: "y", KeyZ: "z",
+    F1: "f1", F2: "f2", F3: "f3", F4: "f4", F5: "f5", F6: "f6",
+    F7: "f7", F8: "f8", F9: "f9", F10: "f10", F11: "f11", F12: "f12",
+    F13: "f13", F14: "f14", F15: "f15", F16: "f16", F17: "f17", F18: "f18",
+    F19: "f19", F20: "f20", F21: "f21", F22: "f22", F23: "f23", F24: "f24",
+    Space: "space", Enter: "enter", NumpadEnter: "num enter", Escape: "esc", Tab: "tab",
+    Home: "home", End: "end", PageUp: "page up", PageDown: "page down",
+    ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right",
+    CapsLock: "caps lock", ScrollLock: "scroll lock", PrintScreen: "print screen",
+    Pause: "pause", ContextMenu: "menu",
+    Numpad0: "num 0", Numpad1: "num 1", Numpad2: "num 2", Numpad3: "num 3",
+    Numpad4: "num 4", Numpad5: "num 5", Numpad6: "num 6", Numpad7: "num 7",
+    Numpad8: "num 8", Numpad9: "num 9", NumpadAdd: "num +",
+    NumpadSubtract: "num -", NumpadMultiply: "num *", NumpadDivide: "num /",
+    Minus: "-", Equal: "=", BracketLeft: "[", BracketRight: "]",
+    Backslash: "\\", Semicolon: ";", Quote: "'", Comma: ",",
+    Period: ".", Slash: "/", Backquote: "`",
+  };
+  const MODIFIER_CODES = new Set([
+    "ShiftLeft", "ShiftRight", "ControlLeft", "ControlRight",
+    "AltLeft", "AltRight", "MetaLeft", "MetaRight",
+  ]);
+  // Backspace/Delete aren't bindable themselves - pressing one while
+  // capturing clears the binding instead, so there's always an easy,
+  // discoverable way to unbind without a separate "clear" control.
+  const CLEAR_CODES = new Set(["Backspace", "Delete"]);
+
+  let comboHotkeys = {}; // action -> key string, as last synced from the server
+  let capturingBtn = null;
+
+  function renderComboHotkeys() {
+    document.querySelectorAll(".hotkey-bind-btn").forEach((btn) => {
+      if (btn === capturingBtn) return; // don't clobber "Press a key..." mid-capture
+      const key = comboHotkeys[btn.dataset.action];
+      btn.textContent = key ? key : "Unbound";
+    });
+  }
+
+  function sendComboHotkey(action, key) {
+    if (!ws || ws.readyState !== WebSocket.OPEN) return;
+    ws.send(JSON.stringify({ type: "SetComboHotkeys", action, key: key || "" }));
+  }
+
+  function stopCapturing() {
+    if (!capturingBtn) return;
+    capturingBtn.classList.remove("capturing");
+    document.removeEventListener("keydown", onCaptureKeydown, true);
+    capturingBtn = null;
+    renderComboHotkeys();
+  }
+
+  function onCaptureKeydown(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    const action = capturingBtn.dataset.action;
+    if (e.code === "Escape") {
+      stopCapturing();
+      return;
+    }
+    if (CLEAR_CODES.has(e.code)) {
+      comboHotkeys[action] = "";
+      sendComboHotkey(action, "");
+      stopCapturing();
+      return;
+    }
+    if (MODIFIER_CODES.has(e.code)) return; // wait for a real key, not just the modifier alone
+    const base = CODE_TO_KEYBOARD_NAME[e.code];
+    if (!base) return; // unsupported key - keep waiting rather than binding nothing useful
+    const parts = [];
+    if (e.ctrlKey) parts.push("ctrl");
+    if (e.altKey) parts.push("alt");
+    if (e.shiftKey) parts.push("shift");
+    parts.push(base);
+    const keyString = parts.join("+");
+    comboHotkeys[action] = keyString;
+    sendComboHotkey(action, keyString);
+    stopCapturing();
+  }
+
+  document.querySelectorAll(".hotkey-bind-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (capturingBtn === btn) {
+        stopCapturing();
+        return;
+      }
+      stopCapturing(); // cancel any other button's in-progress capture first
+      capturingBtn = btn;
+      btn.classList.add("capturing");
+      btn.textContent = "Press a key... (Esc)";
+      document.addEventListener("keydown", onCaptureKeydown, true);
+    });
+  });
+
+  // --- "add a checkbox, to include run total? include wins?" - toggles
+  // whether the overlay shows each auto-tracked row; the underlying count
+  // keeps updating either way (see combo_tally.html's handleOverlaySettings).
+  // totals_above (request: "a new checkbox that allows them to decide
+  // whether the totals go above or below the shop counts") controls
+  // whether run_total/wins render above or below the four combo rows.
+  const showRunTotalCheck = document.getElementById("showRunTotalCheck");
+  const showWinsCheck = document.getElementById("showWinsCheck");
+  const showJtcRunsSinceCheck = document.getElementById("showJtcRunsSinceCheck");
+  const totalsPositionSelect = buildCustomDropdown("totalsPositionSelect", [
+    { value: "above", label: "Above" },
+    { value: "below", label: "Below" },
+  ]);
+  document.getElementById("totalsPositionSelectMount").replaceWith(totalsPositionSelect);
+
+  // "add a new option for manual shop tracker, that lets you choose
+  // between teleporter / no teleporter shops" - swaps which tbody of
+  // comboHotkeysTable is visible, and which icon stands in for the
+  // "variable" slot (teleporter vs mattock) in the runs-since-last label
+  // dropdown above. The combo-icon <img> tagged data-combo-slot="variable"
+  // in that dropdown's button/menu is the one swapped; jetpack/compass
+  // stay the same in both modes.
+  const SHOP_COMBO_MODE_ICONS = {
+    teleporter: { src: "combo_teleporter.png", alt: "Teleporter" },
+    no_teleporter: { src: "combo_mattock.png", alt: "Mattock" },
+  };
+  const shopComboModeSelect = buildCustomDropdown("shopComboModeSelect", [
+    { value: "teleporter", label: "Teleporter" },
+    { value: "no_teleporter", label: "No Teleporter" },
+  ]);
+  document.getElementById("shopComboModeSelectMount").replaceWith(shopComboModeSelect);
+  const comboHotkeysTeleporterRows = document.getElementById("comboHotkeysTeleporterRows");
+  const comboHotkeysNoTeleporterRows = document.getElementById("comboHotkeysNoTeleporterRows");
+
+  function renderShopComboMode(mode) {
+    const isNoTeleporter = mode === "no_teleporter";
+    comboHotkeysTeleporterRows.classList.toggle("hidden", isNoTeleporter);
+    comboHotkeysNoTeleporterRows.classList.toggle("hidden", !isNoTeleporter);
+    const icon = SHOP_COMBO_MODE_ICONS[isNoTeleporter ? "no_teleporter" : "teleporter"];
+    document.querySelectorAll('img[data-combo-slot="variable"]').forEach((img) => {
+      img.src = icon.src;
+      img.alt = icon.alt;
+    });
+  }
+
+  shopComboModeSelect.addEventListener("change", () => {
+    renderShopComboMode(shopComboModeSelect.value);
+    sendComboOverlaySettings();
+  });
+
+  // Custom dropdown (not a native <select> - see the CSS comment above
+  // .jtc-label-dropdown for why) for "how to call" the runs-since-last
+  // stat. jtcRunsSinceLabelValue is this control's own state, same role
+  // a <select>'s .value would play.
+  const jtcRunsSinceLabelDropdown = document.getElementById("jtcRunsSinceLabelDropdown");
+  const jtcRunsSinceLabelBtn = document.getElementById("jtcRunsSinceLabelBtn");
+  const jtcRunsSinceLabelMenu = document.getElementById("jtcRunsSinceLabelMenu");
+  const jtcRunsSinceLabelBtnIcons = document.getElementById("jtcRunsSinceLabelBtnIcons");
+  const jtcRunsSinceLabelBtnText = document.getElementById("jtcRunsSinceLabelBtnText");
+  const JTC_RUNS_SINCE_LABEL_TEXT = { trifecta: "Trifecta", god_shop: "God Shop" };
+  let jtcRunsSinceLabelValue = "icons";
+
+  function renderJtcRunsSinceLabelButton() {
+    const text = JTC_RUNS_SINCE_LABEL_TEXT[jtcRunsSinceLabelValue];
+    jtcRunsSinceLabelBtnIcons.style.display = text ? "none" : "";
+    jtcRunsSinceLabelBtnText.style.display = text ? "" : "none";
+    jtcRunsSinceLabelBtnText.textContent = text || "";
+  }
+
+  function closeJtcRunsSinceLabelMenu() {
+    jtcRunsSinceLabelMenu.classList.add("hidden");
+    jtcRunsSinceLabelBtn.setAttribute("aria-expanded", "false");
+  }
+
+  jtcRunsSinceLabelBtn.addEventListener("click", () => {
+    const isOpen = !jtcRunsSinceLabelMenu.classList.contains("hidden");
+    if (isOpen) {
+      closeJtcRunsSinceLabelMenu();
+    } else {
+      jtcRunsSinceLabelMenu.classList.remove("hidden");
+      jtcRunsSinceLabelBtn.setAttribute("aria-expanded", "true");
+    }
+  });
+
+  document.querySelectorAll(".jtc-label-option").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      jtcRunsSinceLabelValue = btn.dataset.value;
+      renderJtcRunsSinceLabelButton();
+      closeJtcRunsSinceLabelMenu();
+      sendComboOverlaySettings();
+    });
+  });
+
+  // Click-outside-closes, same pattern a native <select> gives you for free.
+  document.addEventListener("click", (e) => {
+    if (!jtcRunsSinceLabelDropdown.contains(e.target)) closeJtcRunsSinceLabelMenu();
+  });
+
+  function renderComboOverlaySettings(settings) {
+    showRunTotalCheck.checked = settings.show_run_total !== false;
+    showWinsCheck.checked = settings.show_wins !== false;
+    showJtcRunsSinceCheck.checked = settings.show_jtc_runs_since !== false;
+    jtcRunsSinceLabelValue = settings.jtc_runs_since_label || "icons";
+    renderJtcRunsSinceLabelButton();
+    totalsPositionSelect.value = settings.totals_above === false ? "below" : "above";
+    shopComboModeSelect.value = settings.shop_combo_mode === "no_teleporter" ? "no_teleporter" : "teleporter";
+    renderShopComboMode(shopComboModeSelect.value);
+  }
+
+  function sendComboOverlaySettings() {
+    if (!ws || ws.readyState !== WebSocket.OPEN) return;
+    ws.send(JSON.stringify({
+      type: "SetComboOverlaySettings",
+      data: {
+        show_run_total: showRunTotalCheck.checked,
+        show_wins: showWinsCheck.checked,
+        show_jtc_runs_since: showJtcRunsSinceCheck.checked,
+        jtc_runs_since_label: jtcRunsSinceLabelValue,
+        totals_above: totalsPositionSelect.value !== "below",
+        shop_combo_mode: shopComboModeSelect.value,
+      },
+    }));
+  }
+
+  showRunTotalCheck.addEventListener("change", sendComboOverlaySettings);
+  showWinsCheck.addEventListener("change", sendComboOverlaySettings);
+  showJtcRunsSinceCheck.addEventListener("change", sendComboOverlaySettings);
+  totalsPositionSelect.addEventListener("change", sendComboOverlaySettings);
 
   const openCompactLinkBtn = document.getElementById("openCompactLinkBtn");
   openCompactLinkBtn.addEventListener("click", () => {
@@ -3921,6 +5085,24 @@
   }
   loadServerWrSplits();
 
+  // Same idea as loadServerWrSplits just above, for the per-level
+  // breakdown that rides along with it.
+  async function loadServerWrLevelBreakdown() {
+    try {
+      const res = await fetch("exported_wr_level_breakdown.json", { cache: "no-store" });
+      if (!res.ok) return;
+      const serverLevelBreakdown = await res.json();
+      if (serverLevelBreakdown && Object.keys(serverLevelBreakdown).length > 0) {
+        wrLevelBreakdown = serverLevelBreakdown;
+        localStorage.setItem(WR_LEVEL_BREAKDOWN_STORAGE_KEY, JSON.stringify(wrLevelBreakdown));
+        if (!worldRecordsBody.classList.contains("hidden")) renderWorldRecordsGlance();
+      }
+    } catch (e) {
+      // non-fatal - exported_wr_level_breakdown.json may not exist yet
+    }
+  }
+  loadServerWrLevelBreakdown();
+
   // Temple (4-3)/Mines/Jungle/Ice Caves/Hell (5-3) are cumulative, so they
   // scale by straight ratio; Olmec/Worm/Mothership/Yama/City of Gold are
   // encounter durations, which scale the same way - a faster overall pace
@@ -4185,13 +5367,8 @@
   function populateProfileDropdown(selectName) {
     const profiles = loadSavedProfiles();
     const names = Object.keys(profiles).sort((a, b) => a.localeCompare(b));
-    loadProfileSelect.innerHTML = '<option value="">Load Profile</option>';
-    for (const name of names) {
-      const opt = document.createElement("option");
-      opt.value = name;
-      opt.textContent = name;
-      loadProfileSelect.appendChild(opt);
-    }
+    const options = [{ value: "", label: "Load Profile" }, ...names.map((name) => ({ value: name, label: name }))];
+    loadProfileSelect.setOptions(options);
     if (selectName && names.includes(selectName)) loadProfileSelect.value = selectName;
   }
   populateProfileDropdown();
@@ -4645,11 +5822,23 @@
     const pb = lookupByCategory(pbs, category);
     const completion = runCompletionCell(snapshot, category, pb);
     if (!completion || !completion.ahead) return;
+    // See LAST_SESSION_PB_KEY above - skip a replayed/reconnect-triggered
+    // re-detection of the exact same completion already processed.
+    const sessionPbKey = category + "@" + snapshot.time;
+    if (sessionPbKey === lastSessionPbKey) return;
+    lastSessionPbKey = sessionPbKey;
+    try {
+      localStorage.setItem(LAST_SESSION_PB_KEY, sessionPbKey);
+    } catch (e) {}
     // Fires the moment a genuine new PB/WR is detected, live, well
     // before (if ever) the player clicks "Save PB & Splits" - see
     // liveRankProjections' own comment for why this needs to be
     // separate from that button's own request.
     requestPbRankProjection(category, completion.time);
+    // Run concurrently with the projection request above (not awaited,
+    // not sequenced after it) so refreshing overall-rank standings adds
+    // no latency of its own - see requestMossTotalRefresh's own comment.
+    requestMossTotalRefresh();
     sessionPbs.push({
       category,
       time: completion.time,
@@ -4663,6 +5852,16 @@
       // entry, including an earlier legitimate completion of the same
       // category.
       provisionalSnapshot: snapshot,
+      // Snapshotted now, before anything about this category's own stored
+      // pb can change - used to estimate the Moss Points gain ONLY if/when
+      // "Save PB & Splits" is actually clicked for this entry (see that
+      // button's own handler, which feeds these into pendingMossDeltaContext
+      // right before requesting a fresh projection). Dismissing this entry
+      // instead just lets it get garbage-collected with the rest of the
+      // entry, with no overlay effect at all.
+      oldRatingPct: pb ? parseRatingPct(pb.rating) : null,
+      groupForDelta: pb ? pb.group : null,
+      hadPriorPb: !!(pb && pb.time),
     });
     renderSessionPbBanner();
     if (!sessionPbReviewSection.classList.contains("hidden")) renderSessionPbReview();
@@ -4759,6 +5958,21 @@
       saveBtn.className = "copy-btn";
       saveBtn.textContent = "Save PB & Splits";
       saveBtn.addEventListener("click", () => {
+        // Only NOW (actually clicking Save, not just detecting the PB) is
+        // the Moss Points/rank overlay estimate allowed to update - see
+        // pendingMossDeltaContext's own comment. Set before pbs[category]
+        // is overwritten below, using the rating snapshot taken back when
+        // this entry was first detected (entry.oldRatingPct etc.), not a
+        // fresh read of pbs[entry.category] here (which is about to become
+        // THIS same unsynced PB). Matched against the fresh projection
+        // requested below by time, so this only ever resolves once, for
+        // this exact save.
+        pendingMossDeltaContext.set(entry.category, {
+          time: entry.time,
+          oldRatingPct: entry.oldRatingPct,
+          group: entry.groupForDelta,
+          hadPriorPb: entry.hadPriorPb,
+        });
         // rank/rating are left as whatever the PB being replaced had -
         // genuinely stale, not just unsynced, since they describe a
         // different time entirely now. date is NOT left stale, unlike
@@ -5369,6 +6583,224 @@
     lastNewCompletionSnapshotByEl.set(lineEl, snapshot);
   }
 
+  // Hands the actual celebration off to moss_milestone.html - its own
+  // separate OBS Browser Source/Scene (see the Extras section), so the
+  // player controls exactly when it's shown by switching scenes, instead
+  // of it being forced into this main overlay. server.py relays this to
+  // every connected client (most importantly that page) and remembers the
+  // last one so (re)connecting to it - e.g. switching to its Scene with
+  // "Shutdown source when not visible" on - replays it. See
+  // server.py's "MossMilestone" handler.
+  function sendMossMilestone(data) {
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({ type: "MossMilestone", data }));
+    }
+  }
+  // Single unified "rank card" payload for moss_milestone.html: fromRank/
+  // fromPoints are what it should start its slot-machine roll from,
+  // toRank/toPoints are what it settles on, badgeUrl is whatever tier
+  // badge image to display (defaults to the current one - only a real
+  // resync's tier-change path passes a different one), fromBadgeUrl is
+  // the badge it's transforming FROM (only passed by that same tier-change
+  // path and by the test buttons below) - moss_milestone.html only plays
+  // the shake/burst/"X Rank Achieved!" treatment when it's given one to
+  // compare against; otherwise badgeUrl (if any) is just shown directly.
+  // abovePoints (the Moss Total leaderboard player directly above - see
+  // scrape_total_points) lets it tell the player how many points separate
+  // them from their NEXT overall rank, used only when this check turns up
+  // no actual change to celebrate (see its own "nothing changed" fallback).
+  // category/time (only known when this card is for a specific live PB,
+  // not a bare resync) let moss_milestone.html show which run earned it,
+  // alongside "New PB Achieved!".
+  function showMossRankCard(fromRank, toRank, fromPoints, toPoints, badgeUrl, fromBadgeUrl, abovePoints, category, time) {
+    const resolvedBadge = badgeUrl || syncedRankBadge || null;
+    const nothingChanged = fromRank === toRank && fromPoints === toPoints && !badgeUrl;
+    // Still worth sending with nothing changed as long as there's enough
+    // to tell the player how close their next milestone is (an above-
+    // player to compare against, or at least a current badge to look up
+    // on the points ladder) - a truly uninformative call (neither) stays
+    // a no-op, same as before.
+    if (nothingChanged && abovePoints == null && !resolvedBadge) return;
+    sendMossMilestone({
+      fromRank, toRank, fromPoints, toPoints, badgeUrl: resolvedBadge, fromBadgeUrl,
+      abovePoints: abovePoints != null ? abovePoints : null,
+      category: category ? shortenCategoryForDisplay(category) : null, time: time || null,
+    });
+  }
+  // Every test button below deliberately ignores whatever's actually
+  // synced - the point of these is previewing how the card reads for a
+  // wide range of different players (low totals, mid-ladder, right near
+  // the final idol cap, etc.), not just your own current standing. A
+  // fresh random points total/rank is rolled on every single test send.
+  function randomTestBasePoints() {
+    // Spans comfortably below the ladder's lowest rung through just past
+    // the final idol cap (33 rungs * 58,750 = 1,940,250 - see
+    // moss_milestone.html's own BADGE_LADDER), so any area/gem tier is
+    // reachable by some test click, not only the range your own real
+    // total happens to sit in.
+    return Math.floor(Math.random() * 2100000);
+  }
+  function randomTestBaseRank() {
+    return 2 + Math.floor(Math.random() * 149);
+  }
+  // "Send Test Milestone" button (Extras section) - lets the player
+  // preview/calibrate the rank card on their real OBS Browser Source
+  // without needing an actual PB or sync, by faking a plausible gain off
+  // a random points/rank scenario (see randomTestBasePoints/
+  // randomTestBaseRank above).
+  function sendTestMossMilestone() {
+    const basePoints = randomTestBasePoints();
+    const baseRank = randomTestBaseRank();
+    const testGain = 2500 + Math.floor(Math.random() * 5000);
+    const toRank = baseRank > 1 ? baseRank - 1 : baseRank;
+    // Always built from the Test Gem/Background dropdowns (not whatever's
+    // actually synced) - the whole point of these controls is previewing
+    // combinations on demand, independent of your real current badge.
+    const gem = testGemSelect.value;
+    const bg = testBgSelect.value;
+    const badgeUrl = `https://spelunkers.mossranking.com/rank.png?game=2&bg=${bg}&rank=${gem}&spelunker=13`;
+    // Category/time preview, built from a REAL loaded category (picked at
+    // random) rather than a made-up name - with nothing synced yet
+    // there's nothing real to show, so the test card just omits that line.
+    const testCategoryNames = Object.keys(pbs);
+    const testCategory = testCategoryNames.length
+      ? testCategoryNames[Math.floor(Math.random() * testCategoryNames.length)]
+      : null;
+    const testPb = testCategory ? pbs[testCategory] : null;
+    showMossRankCard(
+      baseRank, toRank, basePoints, basePoints + testGain, badgeUrl, null, null,
+      testCategory, testPb && testPb.time ? testPb.time : null
+    );
+  }
+  // Dedicated demo for the full-area badge transform (see
+  // moss_milestone.html's transformBadge/classifyBadgeChange) - City of
+  // Gold (bg=cog, yellow) to Hell (bg=hell, red), with the rank and points
+  // both bumped too (12 -> 11, plus a test points gain) so the whole
+  // sequence (points roll, rank-up shake, badge shake/burst, and the
+  // "Hell Rank Achieved!" banner) plays end to end instead of just the
+  // badge on its own. fromBadgeUrl resets the displayed badge to the City
+  // of Gold variant first, so the demo always starts clean regardless of
+  // whatever badge was last shown.
+  function sendTestBadgeTransform() {
+    const basePoints = randomTestBasePoints();
+    const baseRank = randomTestBaseRank();
+    const testGain = 2500 + Math.floor(Math.random() * 5000);
+    const toRank = baseRank > 1 ? baseRank - 1 : baseRank;
+    const gem = testGemSelect.value;
+    const fromBadgeUrl = `https://spelunkers.mossranking.com/rank.png?game=2&bg=cog&rank=${gem}&spelunker=13`;
+    const badgeUrl = `https://spelunkers.mossranking.com/rank.png?game=2&bg=hell&rank=${gem}&spelunker=13`;
+    sendMossMilestone({
+      fromRank: baseRank, toRank,
+      fromPoints: basePoints, toPoints: basePoints + testGain,
+      fromBadgeUrl, badgeUrl,
+    });
+  }
+  // Companion demo for the OTHER badge-change case: a gem-tier change
+  // WITHIN the same area (e.g. Hell Emerald -> Hell Sapphire) - still gets
+  // the full shake/burst treatment, just a different banner ("Hell
+  // Sapphire Rank Achieved!" instead of naming the area alone). Always
+  // demoed within Hell specifically rather than the Test Background
+  // dropdown's current value - the area isn't the point of this one.
+  function sendTestGemChange() {
+    const basePoints = randomTestBasePoints();
+    const baseRank = randomTestBaseRank();
+    const testGain = 2500 + Math.floor(Math.random() * 5000);
+    const toRank = baseRank > 1 ? baseRank - 1 : baseRank;
+    const fromBadgeUrl = `https://spelunkers.mossranking.com/rank.png?game=2&bg=hell&rank=emerald&spelunker=13`;
+    const badgeUrl = `https://spelunkers.mossranking.com/rank.png?game=2&bg=hell&rank=sapphire&spelunker=13`;
+    sendMossMilestone({
+      fromRank: baseRank, toRank,
+      fromPoints: basePoints, toPoints: basePoints + testGain,
+      fromBadgeUrl, badgeUrl,
+    });
+  }
+  // Fires two "MossMilestone" sends back-to-back (no delay between them)
+  // - simulates two categories PBing in the same run, to demo/verify
+  // moss_milestone.html's queue (see its own mossMilestoneQueue) plays
+  // each one's full sequence in order instead of the second stomping the
+  // first mid-animation. The second builds on the first's resulting rank/
+  // points, same as a real second PB would.
+  function sendTestTwoMossMilestones() {
+    const basePoints = randomTestBasePoints();
+    const baseRank = randomTestBaseRank();
+    const gem = testGemSelect.value;
+    const bg = testBgSelect.value;
+    const badgeUrl = `https://spelunkers.mossranking.com/rank.png?game=2&bg=${bg}&rank=${gem}&spelunker=13`;
+    const testCategoryNames = Object.keys(pbs);
+    const pick = (i) => testCategoryNames.length ? testCategoryNames[i % testCategoryNames.length] : null;
+
+    const gain1 = 2500 + Math.floor(Math.random() * 5000);
+    const rank1 = baseRank > 1 ? baseRank - 1 : baseRank;
+    const cat1 = pick(0);
+    showMossRankCard(
+      baseRank, rank1, basePoints, basePoints + gain1, badgeUrl, null, null,
+      cat1, cat1 && pbs[cat1] && pbs[cat1].time ? pbs[cat1].time : null
+    );
+
+    const gain2 = 2500 + Math.floor(Math.random() * 5000);
+    const rank2 = rank1 > 1 ? rank1 - 1 : rank1;
+    const cat2 = testCategoryNames.length > 1 ? pick(1) : cat1;
+    showMossRankCard(
+      rank1, rank2, basePoints + gain1, basePoints + gain1 + gain2, badgeUrl, null, null,
+      cat2, cat2 && pbs[cat2] && pbs[cat2].time ? pbs[cat2].time : null
+    );
+  }
+  // Demo for a PB that gains points but reaches neither a new overall rank
+  // nor a new badge tier - handleMossMilestone's "nothing to celebrate
+  // yet" fallback (see its runBadgeCheck -> showNextMilestoneProgress),
+  // which names whichever of next rank / next area / next badge-gem is
+  // closest ("X Moss Points to Rank <N>!"/"X Moss Points to <area> Rank!"/
+  // "X Moss Points to <area> <gem> Rank!"). fromRank/toRank are
+  // deliberately equal (no rank movement) and fromBadgeUrl is omitted (no
+  // tier reached), so only the "+gain" step and that "X Moss Points to
+  // ___!" line ever play. badgeUrl (current, unchanged) comes from the
+  // Test Gem/Background dropdowns so the area/gem track has a real
+  // current area to measure from, same as the other test buttons - all
+  // three of abovePoints/points/rank are randomized fresh each send so
+  // which track wins varies from click to click.
+  function sendTestNoRankChange() {
+    const basePoints = randomTestBasePoints();
+    const baseRank = randomTestBaseRank();
+    // Small on purpose (unlike the other test buttons' 2500-7500) - a PB
+    // that barely moves the needle is the whole point of this scenario.
+    const testGain = 50 + Math.floor(Math.random() * 200);
+    const abovePoints = basePoints + 200 + Math.floor(Math.random() * 20000);
+    const gem = testGemSelect.value;
+    const bg = testBgSelect.value;
+    const badgeUrl = `https://spelunkers.mossranking.com/rank.png?game=2&bg=${bg}&rank=${gem}&spelunker=13`;
+    const testCategoryNames = Object.keys(pbs);
+    const testCategory = testCategoryNames.length
+      ? testCategoryNames[Math.floor(Math.random() * testCategoryNames.length)]
+      : null;
+    const testPb = testCategory ? pbs[testCategory] : null;
+    showMossRankCard(
+      baseRank, baseRank, basePoints, basePoints + testGain, badgeUrl, null, abovePoints,
+      testCategory, testPb && testPb.time ? testPb.time : null
+    );
+  }
+
+  // "if the level is currently olmec dont do any wiggle animations on
+  // category changes" - Olmec (area index 3/Temple, the level right after
+  // 4-3) is reached, not yet completed overall, and 4-3 itself IS done -
+  // the only way to be mid-area-3 without the area being complete is
+  // fighting Olmec right now (4-4's only level). A category
+  // reclassification firing WHILE that fight is live (HD Toolbox's
+  // tracker is more prone to these mid-fight, same as Death%'s own
+  // handling just above) shouldn't visibly wiggle the overlay.
+  function isCurrentlyOnOlmec() {
+    // isOlmec is a plain live fact straight off game_reader.py's own
+    // SessionTracker.poll (gs.level === OLMEC_LEVEL) - confirmed live to
+    // read true the instant you're standing in the Olmec arena even via
+    // a warp/savestate straight there, unlike an area/slot check derived
+    // from RunTracker's own completed-levels count, which only means
+    // anything once a real run has actually counted up to it from the
+    // start. Read off lastKnownIsOlmec (see its own declaration), NOT
+    // currentRunState.isOlmec directly - currentRunState is routinely
+    // null at the exact moment this runs, for reasons that have nothing
+    // to do with whether Olmec is actually still live.
+    return lastKnownIsOlmec;
+  }
+
   // Paints one corner-pair (the real overlay's, or the dashboard's OBS
   // preview) from current state. Pulled out of renderDisplay so the
   // preview can stay a pixel-for-pixel twin of the real output instead of
@@ -5443,7 +6875,8 @@
     const lastCategory = lastShownCategoryByEl.get(el);
     if (
       animations && lastCategory != null && lastCategory !== categoryText &&
-      categoryText !== "Death%" && lastCategory !== "Death%"
+      categoryText !== "Death%" && lastCategory !== "Death%" &&
+      !isCurrentlyOnOlmec()
     ) {
       el.categoryText.classList.remove("category-wiggle");
       void el.categoryText.offsetWidth;
@@ -6235,6 +7668,12 @@
       catSpan.textContent = name;
       catSpan.title = name;
 
+      const newBadge = isRecentPbDate(pbs[name].date) ? document.createElement("span") : null;
+      if (newBadge) {
+        newBadge.className = "new-badge glance-new-badge";
+        newBadge.textContent = "New";
+      }
+
       const editBtn = document.createElement("button");
       editBtn.className = "glance-edit-btn";
       editBtn.textContent = "✎"; // pencil
@@ -6264,6 +7703,7 @@
       rankSpan.textContent = rankBits.join(" ");
 
       row.appendChild(catSpan);
+      if (newBadge) row.appendChild(newBadge);
       row.appendChild(editBtn);
       row.appendChild(timeInput);
       const video = buildVideoLinkBtn(pbs[name].video, name);
@@ -6290,20 +7730,13 @@
     const row = document.createElement("div");
     row.className = "copy-splits-row";
 
-    const select = document.createElement("select");
-    const placeholder = document.createElement("option");
-    placeholder.value = "";
-    placeholder.textContent = "Copy splits from...";
-    select.appendChild(placeholder);
     const sourceNames = Object.keys(pbs)
       .filter((other) => other !== name && pbs[other].splits && Object.keys(pbs[other].splits).length)
       .sort((a, b) => a.localeCompare(b));
-    for (const sourceName of sourceNames) {
-      const option = document.createElement("option");
-      option.value = sourceName;
-      option.textContent = sourceName;
-      select.appendChild(option);
-    }
+    const select = buildCustomDropdown("copySplitsFromSelect", [
+      { value: "", label: "Copy splits from..." },
+      ...sourceNames.map((sourceName) => ({ value: sourceName, label: sourceName })),
+    ]);
 
     const copyBtn = document.createElement("button");
     copyBtn.type = "button";
@@ -6483,6 +7916,39 @@
       label.appendChild(input);
       panel.appendChild(label);
     }
+
+    // Only populated once "Load WR Splits" has actually brought one down
+    // for this category (see default_wr_level_breakdown.json/the
+    // "WrSplitsLoaded"/"WrSplitsUpdated" handlers) - most categories won't
+    // have one yet, same reasoning as the PB-side toggle this mirrors
+    // (buildSplitsEditPanel above): skip the button rather than open onto
+    // "No level breakdown saved for this PB."
+    const levelBreakdown = wrLevelBreakdown[name];
+    const hasBreakdown = Array.isArray(levelBreakdown) && levelBreakdown.some((a) => a);
+    if (hasBreakdown) {
+      const breakdownRow = document.createElement("div");
+      breakdownRow.className = "level-breakdown-toggle-row";
+      const breakdownBtn = document.createElement("button");
+      breakdownBtn.type = "button";
+      breakdownBtn.className = "copy-btn secondary-btn";
+      breakdownBtn.textContent = "View Level Breakdown";
+      breakdownRow.appendChild(breakdownBtn);
+      const breakdownBody = document.createElement("div");
+      breakdownBody.className = "level-breakdown hidden";
+      breakdownBtn.addEventListener("click", () => {
+        const isHidden = breakdownBody.classList.contains("hidden");
+        if (isHidden) {
+          renderLevelBreakdownInto(breakdownBody, levelBreakdown, name, wrSplits[name]);
+          breakdownBody.classList.remove("hidden");
+          breakdownBtn.textContent = "Hide Level Breakdown";
+        } else {
+          breakdownBody.classList.add("hidden");
+          breakdownBtn.textContent = "View Level Breakdown";
+        }
+      });
+      panel.appendChild(breakdownRow);
+      panel.appendChild(breakdownBody);
+    }
     return panel;
   }
 
@@ -6514,6 +7980,12 @@
       catSpan.className = "glance-cat";
       catSpan.textContent = name;
       catSpan.title = name;
+
+      const newBadge = isRecentWrChange(name) ? document.createElement("span") : null;
+      if (newBadge) {
+        newBadge.className = "new-badge glance-new-badge";
+        newBadge.textContent = "New";
+      }
 
       // Once a category has an exact splits override (see paces.txt's
       // worth of real WR splits, saved via the editor below), it's locked
@@ -6551,6 +8023,7 @@
       rankSpan.textContent = WORLD_RECORDS[name].player || "";
 
       row.appendChild(catSpan);
+      if (newBadge) row.appendChild(newBadge);
       row.appendChild(editBtn);
       row.appendChild(timeInput);
       const video = buildVideoLinkBtn(WORLD_RECORDS[name].video, name);
@@ -6665,6 +8138,7 @@
         // for the rest of what keeps showing the pre-death run's stats).
         if (currentCategory !== "Death%") {
           currentRunState = msg.data && msg.data.data ? msg.data.data.run_state : null;
+          lastKnownIsOlmec = !!(currentRunState && currentRunState.isOlmec);
         }
         // A fresh attempt's run_state starts with every area null (same
         // signal nextCompletedRunSnapshot uses) - reset so a stale
@@ -6698,11 +8172,27 @@
         pbs = msg.data || {};
         localStorage.setItem(STORAGE_KEY, JSON.stringify(pbs));
         renderPBGlance();
+      } else if (msg.type === "ComboHotkeys") {
+        // Current Shop Counter hotkey bindings - sent once on connect and
+        // again after any SetComboHotkeys change (from this tab or
+        // another). comboHotkeys/renderComboHotkeys are defined further
+        // down, alongside the rest of the hotkey-binding UI wiring.
+        comboHotkeys = msg.data || {};
+        renderComboHotkeys();
+      } else if (msg.type === "ComboOverlaySettings") {
+        // Current Shop Counter overlay row visibility - same connect/
+        // broadcast pattern as ComboHotkeys above; renderComboOverlaySettings
+        // is defined further down, alongside the checkbox wiring.
+        renderComboOverlaySettings(msg.data || {});
       } else if (msg.type === "WrSplitsUpdated") {
         // Same idea as PBsUpdated just above, for a WR Splits override
         // saved from another connected client.
         wrSplits = msg.data || {};
         localStorage.setItem(WR_SPLITS_STORAGE_KEY, JSON.stringify(wrSplits));
+        if (msg.levelBreakdown) {
+          wrLevelBreakdown = msg.levelBreakdown;
+          localStorage.setItem(WR_LEVEL_BREAKDOWN_STORAGE_KEY, JSON.stringify(wrLevelBreakdown));
+        }
         if (!worldRecordsBody.classList.contains("hidden")) renderWorldRecordsGlance();
       } else if (msg.type === "MossRankingSynced") {
         const pending = pendingMossSync;
@@ -6719,6 +8209,80 @@
             localStorage.setItem(SYNCED_USERNAME_KEY, syncedUsername);
             updateCurrentProfileDisplay();
           }
+          // Rank badge/overall rank/total points - same "only touch it if
+          // this sync actually returned it" rule as username above, so a
+          // transient scrape miss (e.g. mosstotal.php failing, which
+          // server.py treats as non-fatal) doesn't blank out a stat that
+          // was already showing from a previous successful sync.
+          if (msg.rank != null) {
+            syncedRank = msg.rank;
+            localStorage.setItem(SYNCED_RANK_KEY, syncedRank);
+            // Same reasoning as unsyncedMossPointsDelta's own reset below -
+            // the server's own number is authoritative now, so any
+            // estimated rank movement this session (from "justPassed"
+            // crossings) is no longer needed.
+            unsyncedMossRankDelta = 0;
+          }
+          if (msg.rankBadgeUrl) {
+            // Compared BEFORE syncedRankBadge is overwritten below - the
+            // badge (area AND per-area gem tier - Emerald/Sapphire/Ruby/
+            // Diamond/...) only ever changes once a real resync picks it
+            // up (no instant local estimate is possible - see the Moss
+            // Points section's own comment on why this one can't follow
+            // the same pattern as the point-gain/passed-player checks), so
+            // "it changed since last sync" is the only signal available
+            // for this animation. Compared as full URLs (not just the
+            // gem) so an area-only change (same gem, different bg) still
+            // counts - moss_milestone.html's own classifyBadgeChange is
+            // what tells those two cases apart for the banner text.
+            // Skipped on the very first sync ever (previousBadge null) -
+            // that's just finding out your existing badge, not reaching a
+            // new one.
+            const previousBadge = syncedRankBadge;
+            if (previousBadge && msg.rankBadgeUrl !== previousBadge) {
+              // Rank/points themselves aren't changing here - just the
+              // badge - so from/to are the same current estimate on both
+              // sides; moss_milestone.html treats a badge-only change (no
+              // rank/points movement) as a shake/burst instead of a roll.
+              const currentRank = syncedRank != null ? Number(syncedRank) + unsyncedMossRankDelta : null;
+              const currentPoints =
+                syncedTotalPoints != null ? Number(syncedTotalPoints) + unsyncedMossPointsDelta : null;
+              showMossRankCard(
+                currentRank, currentRank, currentPoints, currentPoints, msg.rankBadgeUrl, previousBadge
+              );
+            }
+            syncedRankBadge = msg.rankBadgeUrl;
+            localStorage.setItem(SYNCED_RANK_BADGE_KEY, syncedRankBadge);
+          }
+          if (msg.userId != null) {
+            // Captured so a later lightweight "RefreshMossTotal" request
+            // can re-scrape just rank/points without redoing the
+            // username -> profile-URL resolution this full sync just did.
+            syncedUserId = msg.userId;
+            localStorage.setItem(SYNCED_USER_ID_KEY, syncedUserId);
+          }
+          if (msg.totalPoints != null) {
+            syncedTotalPoints = msg.totalPoints;
+            localStorage.setItem(SYNCED_TOTAL_POINTS_KEY, syncedTotalPoints);
+            // The server's own number is now authoritative - any
+            // estimated gain this session was standing in for exactly
+            // this (see unsyncedMossPointsDelta's own comment).
+            unsyncedMossPointsDelta = 0;
+          }
+          // aboveName/abovePoints come through as null (not just absent)
+          // once the user reaches rank 1 on Moss Total - that's a real
+          // "nobody above you anymore" result, not a scrape miss, so it's
+          // allowed to clear the stored values rather than being ignored
+          // like the transient-failure fields above.
+          if (msg.totalPointsRank != null) {
+            syncedAboveName = msg.aboveName || null;
+            syncedAbovePoints = msg.abovePoints != null ? msg.abovePoints : null;
+            if (syncedAboveName) localStorage.setItem(SYNCED_ABOVE_NAME_KEY, syncedAboveName);
+            else localStorage.removeItem(SYNCED_ABOVE_NAME_KEY);
+            if (syncedAbovePoints != null) localStorage.setItem(SYNCED_ABOVE_POINTS_KEY, syncedAbovePoints);
+            else localStorage.removeItem(SYNCED_ABOVE_POINTS_KEY);
+          }
+          updateMossProfileStats();
           // Switching to a genuinely different synced profile starts from
           // a clean slate instead of merging onto whatever the previous
           // profile left behind. Category names collide across different
@@ -6742,6 +8306,7 @@
             syncStatus.textContent = bits.length ? bits.join(", ") + "." : "Already up to date.";
           }
           loadKnownSplitsIfOwner();
+          sendProfileCardToServer();
         } else if (!msg.ok && !quiet && !stale) {
           syncStatus.textContent = "Sync failed: " + (msg.error || "unknown error");
         }
@@ -6756,6 +8321,46 @@
           // or not the player has clicked "Save PB & Splits" for it at
           // all yet.
           liveRankProjections.set(msg.category, { time: msg.time, rank: msg.rank, rating: msg.rating });
+          // Resolves (and consumes) the matching context maybeRecordSessionPb
+          // snapshotted for this exact completion - see
+          // pendingMossDeltaContext's own comment for why it has to be
+          // captured there rather than read fresh here.
+          const deltaCtx = pendingMossDeltaContext.get(msg.category);
+          if (deltaCtx && deltaCtx.time === msg.time) {
+            pendingMossDeltaContext.delete(msg.category);
+            const newRatingPct = parseRatingPct(msg.rating);
+            const delta = estimateMossPointDelta(
+              deltaCtx.oldRatingPct, newRatingPct, deltaCtx.group, deltaCtx.hadPriorPb
+            );
+            if (delta > 0 && syncedTotalPoints != null) {
+              const previousEstimatedTotal = Number(syncedTotalPoints) + unsyncedMossPointsDelta;
+              unsyncedMossPointsDelta += delta;
+              const newEstimatedTotal = Number(syncedTotalPoints) + unsyncedMossPointsDelta;
+              // "Passed <player>" only fires on the crossing itself (was
+              // below them, now at/above) - not on every further PB once
+              // you're already ahead of them, which would just be noise.
+              // A crossing also means the rank card's ordinal number moves
+              // up by one (swapping places with whoever was above).
+              const abovePoints = syncedAbovePoints != null ? Number(syncedAbovePoints) : null;
+              const justPassed =
+                abovePoints != null && previousEstimatedTotal < abovePoints && newEstimatedTotal >= abovePoints;
+              const previousEstimatedRank = syncedRank != null ? Number(syncedRank) + unsyncedMossRankDelta : null;
+              if (justPassed) unsyncedMossRankDelta -= 1;
+              const newEstimatedRank = syncedRank != null ? Number(syncedRank) + unsyncedMossRankDelta : null;
+              showMossRankCard(previousEstimatedRank, newEstimatedRank, previousEstimatedTotal, newEstimatedTotal, null, null, abovePoints, msg.category, deltaCtx.time);
+            } else if (syncedTotalPoints != null) {
+              // This completion didn't move Moss Ranking at all (rating
+              // too low to count, or a sub-ranking delta that rounded down
+              // to 0) - rather than showing nothing, moss_milestone.html's
+              // own "nothing changed" fallback tells the player how many
+              // points separate them from whichever of their next overall
+              // rank or next badge tier is closer.
+              const currentTotal = Number(syncedTotalPoints) + unsyncedMossPointsDelta;
+              const currentRank = syncedRank != null ? Number(syncedRank) + unsyncedMossRankDelta : null;
+              const abovePoints = syncedAbovePoints != null ? Number(syncedAbovePoints) : null;
+              showMossRankCard(currentRank, currentRank, currentTotal, currentTotal, null, null, abovePoints, msg.category, deltaCtx.time);
+            }
+          }
         }
         // Only merges into the SAVED pb entry when it's still exactly
         // the one this was asked about (same category, same unsynced
@@ -6772,6 +8377,36 @@
           renderPBGlance();
         }
         renderDisplay();
+        return;
+      } else if (msg.type === "MossTotalRefreshed") {
+        // Lightweight sibling of "MossRankingSynced" - see
+        // requestMossTotalRefresh's own comment. Only touches the
+        // overall-rank fields it actually re-scraped; badge/username are
+        // untouched (that's still a full Sync's job), and like that
+        // handler, a transient failure here is silently skipped rather
+        // than blanking out whatever was already showing.
+        if (msg.ok) {
+          if (msg.rank != null) {
+            syncedRank = msg.rank;
+            localStorage.setItem(SYNCED_RANK_KEY, syncedRank);
+            unsyncedMossRankDelta = 0;
+          }
+          if (msg.totalPoints != null) {
+            syncedTotalPoints = msg.totalPoints;
+            localStorage.setItem(SYNCED_TOTAL_POINTS_KEY, syncedTotalPoints);
+            unsyncedMossPointsDelta = 0;
+          }
+          if (msg.aboveName != null) {
+            syncedAboveName = msg.aboveName;
+            localStorage.setItem(SYNCED_ABOVE_NAME_KEY, syncedAboveName);
+          }
+          if (msg.abovePoints != null) {
+            syncedAbovePoints = msg.abovePoints;
+            localStorage.setItem(SYNCED_ABOVE_POINTS_KEY, syncedAbovePoints);
+          }
+          updateMossProfileStats();
+          sendProfileCardToServer();
+        }
         return;
       } else if (msg.type === "WorldRecordsRefreshed") {
         refreshWorldRecordsBtn.disabled = false;
@@ -6805,8 +8440,10 @@
               delete wrSplits[change.category];
               overridesCleared = true;
             }
+            wrRecentChanges[change.category] = Date.now();
           }
           if (overridesCleared) saveWrSplits(wrSplits);
+          if (changes.length > 0) saveWrRecentChanges(wrRecentChanges);
           if (!worldRecordsBody.classList.contains("hidden")) renderWorldRecordsGlance();
           if (changes.length === 0) {
             worldRecordsRefreshStatus.textContent = "Refreshed - no changes.";
@@ -6832,6 +8469,10 @@
           // this write).
           wrSplits = msg.data || {};
           localStorage.setItem(WR_SPLITS_STORAGE_KEY, JSON.stringify(wrSplits));
+          if (msg.levelBreakdown) {
+            wrLevelBreakdown = msg.levelBreakdown;
+            localStorage.setItem(WR_LEVEL_BREAKDOWN_STORAGE_KEY, JSON.stringify(wrLevelBreakdown));
+          }
           if (!worldRecordsBody.classList.contains("hidden")) renderWorldRecordsGlance();
           const count = Object.keys(wrSplits).length;
           worldRecordsRefreshStatus.textContent =
@@ -6839,6 +8480,10 @@
         } else {
           worldRecordsRefreshStatus.textContent = "Load failed: " + (msg.error || "unknown error");
         }
+        return;
+      } else if (msg.type === "MossMilestoneQueueState") {
+        mossMilestoneQueueState = msg.data || { playing: null, queued: [] };
+        renderMossMilestoneQueuePanel();
         return;
       } else if (msg.type === "UpdateCheckResult") {
         if (msg.currentVersion) versionBadge.textContent = `v${msg.currentVersion}`;
@@ -6891,6 +8536,7 @@
       ws = null;
       currentCategory = null;
       currentRunState = null;
+      lastKnownIsOlmec = false;
       maxWormVariant = null;
       bigMoneyDetected = false;
       lastRealCategory = null;
@@ -6920,6 +8566,18 @@
     } else if (event.key === SYNCED_USERNAME_KEY) {
       syncedUsername = event.newValue;
       updateCurrentProfileDisplay();
+    } else if (
+      event.key === SYNCED_RANK_KEY || event.key === SYNCED_RANK_BADGE_KEY ||
+      event.key === SYNCED_TOTAL_POINTS_KEY || event.key === SYNCED_ABOVE_NAME_KEY ||
+      event.key === SYNCED_ABOVE_POINTS_KEY || event.key === SYNCED_USER_ID_KEY
+    ) {
+      syncedRank = localStorage.getItem(SYNCED_RANK_KEY) || null;
+      syncedRankBadge = localStorage.getItem(SYNCED_RANK_BADGE_KEY) || null;
+      syncedTotalPoints = localStorage.getItem(SYNCED_TOTAL_POINTS_KEY) || null;
+      syncedAboveName = localStorage.getItem(SYNCED_ABOVE_NAME_KEY) || null;
+      syncedAbovePoints = localStorage.getItem(SYNCED_ABOVE_POINTS_KEY) || null;
+      syncedUserId = localStorage.getItem(SYNCED_USER_ID_KEY) || null;
+      updateMossProfileStats();
     }
   });
 

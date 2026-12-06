@@ -1,0 +1,553 @@
+<title>BRB Screen</title>
+<style>
+  /* Its own separate OBS Browser Source/Scene (see "BRB Screen" in
+     index.html's Extras section) - same reasoning as moss_milestone.html:
+     the player controls exactly when it's shown by switching to this
+     Scene. Unlike that one, this is a steady-state display (no one-shot
+     animation sequence to play through) - the player card is live-updated
+     in place if it changes while this stays on screen, and the recent
+     runs panel cycles through one run at a time on its own.
+
+     Sized for a fixed 1920x1080 OBS Browser Source (not vw/vh-relative)
+     - set Width 1920, Height 1080 on the source, same as index.html. */
+  :root {
+    --moss-glow-bright: 200, 220, 255;
+    --heading-glow: 232, 240, 255;
+    --gold: 255, 196, 0;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    height: 100%;
+    margin: 0;
+    background: #0b0d16;
+    overflow: hidden;
+  }
+  body {
+    position: relative;
+    width: 1920px;
+    height: 1080px;
+    font-family: "Space Grotesk", "Segoe UI", sans-serif;
+    color: #fff;
+  }
+
+  #stars {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+  }
+  .star {
+    position: absolute;
+    top: 0;
+    left: 0;
+    border-radius: 50%;
+    background: #fff;
+    animation: twinkle ease-in-out infinite;
+  }
+  @keyframes twinkle {
+    0%, 100% { opacity: 0.15; transform: scale(0.7); }
+    50% { opacity: 1; transform: scale(1.2); }
+  }
+
+  /* Same idea as moss_milestone.html's #bgBadge - the player's own current
+     badge, blown up/blurred/faded behind everything, so the whole screen
+     reads as "this player's" even before you look at the card itself. */
+  #bgBadge {
+    position: absolute;
+    inset: -60px;
+    z-index: 0;
+    background-size: cover;
+    background-position: 50% center;
+    filter: blur(40px) brightness(0.55);
+    opacity: 0.35;
+    pointer-events: none;
+    transition: opacity 0.6s ease;
+  }
+
+  #layout {
+    position: relative;
+    z-index: 1;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 70px 0 50px;
+  }
+
+  #brbHeading {
+    font-size: 118px;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    text-shadow: 0 0 30px rgba(var(--moss-glow-bright), 0.55), 3px 4px 6px rgba(0, 0, 0, 0.8);
+    -webkit-text-stroke: 2px rgba(0, 0, 0, 0.9);
+    background: linear-gradient(180deg, #fff 0%, rgb(var(--heading-glow)) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: brb-pulse 3.2s ease-in-out infinite;
+  }
+  @keyframes brb-pulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.035); }
+  }
+  #brbSub {
+    margin-top: 12px;
+    font-size: 27px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.75);
+    letter-spacing: 0.04em;
+  }
+
+  /* Player card - badge + rank + username + points, same fields as
+     moss_milestone.html's rank card but laid out as one calm static row
+     instead of a center-anchored animation sequence. Sized up well past
+     the recent-runs panel so it reads as the focal point of the screen. */
+  #playerCard {
+    margin-top: 56px;
+    display: flex;
+    align-items: center;
+    gap: 40px;
+    background: rgba(10, 12, 22, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 26px;
+    padding: 36px 64px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+  }
+  #cardBadgeImg {
+    width: 260px;
+    height: 260px;
+    object-fit: contain;
+    filter: drop-shadow(4px 7px 10px rgba(0, 0, 0, 0.6));
+    opacity: 0;
+    transition: opacity 0.3s ease;
+  }
+  #cardBadgeImg.visible { opacity: 1; }
+  #cardText { text-align: left; }
+  #cardUsername {
+    font-size: 56px;
+    font-weight: 800;
+    line-height: 1.15;
+    text-shadow: 2px 3px 4px rgba(0, 0, 0, 0.7);
+  }
+  #cardRankRow {
+    margin-top: 8px;
+    display: flex;
+    align-items: baseline;
+    gap: 22px;
+    font-variant-numeric: tabular-nums;
+  }
+  #cardRank {
+    font-size: 42px;
+    font-weight: 900;
+    color: rgb(var(--gold));
+  }
+  #cardPoints {
+    font-size: 36px;
+    font-weight: 700;
+    color: rgb(var(--moss-glow-bright));
+  }
+  /* Points to whichever next goal is closest (overall rank, next badge
+     area, or next badge/gem rank - see findNextAreaRung/findNextBadgeRung
+     below) - the card's main secondary focal point, so it's sized to use
+     the full width/height still free below the rank/points row rather
+     than reading as a small caption. Empty (missing data, or already at
+     the very top) collapses via :empty instead of leaving a gap. */
+  #cardMilestones {
+    margin-top: 20px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .milestone-line {
+    font-size: 46px;
+    font-weight: 800;
+    line-height: 1.15;
+    color: rgb(var(--moss-glow-bright));
+    text-shadow: 2px 3px 4px rgba(0, 0, 0, 0.7);
+  }
+  .milestone-line:empty { display: none; }
+
+  /* Recent Runs panel - shows one run at a time (cycling on an interval)
+     rather than a long list, so it reads at a glance from across a
+     stream instead of needing to be scanned. */
+  #recentRunsPanel {
+    margin-top: 54px;
+    width: 820px;
+    min-height: 190px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(10, 12, 22, 0.5);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 20px;
+    padding: 28px 50px;
+  }
+  #recentRunsHeading {
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.65);
+    margin-bottom: 18px;
+  }
+  #currentRun {
+    text-align: center;
+    opacity: 0;
+    transition: opacity 0.25s ease;
+  }
+  #currentRun.visible { opacity: 1; }
+  #currentRun.hidden { display: none; }
+  #runCategory {
+    font-size: 36px;
+    font-weight: 700;
+  }
+  #runMeta {
+    margin-top: 12px;
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 28px;
+    font-variant-numeric: tabular-nums;
+  }
+  #runTime {
+    font-size: 30px;
+    font-weight: 700;
+    color: rgb(var(--moss-glow-bright));
+  }
+  #runRank {
+    font-size: 24px;
+    color: rgba(255, 255, 255, 0.55);
+  }
+  #runDate {
+    font-size: 24px;
+    color: rgba(255, 255, 255, 0.55);
+  }
+  #recentRunsEmpty {
+    font-size: 22px;
+    color: rgba(255, 255, 255, 0.55);
+  }
+  #recentRunsEmpty.hidden { display: none; }
+</style>
+
+<div id="stars"></div>
+<div id="bgBadge"></div>
+<div id="layout">
+  <div id="brbHeading">BE RIGHT BACK</div>
+  <div id="brbSub">thanks for hanging out</div>
+
+  <div id="playerCard">
+    <img id="cardBadgeImg" alt="">
+    <div id="cardText">
+      <div id="cardUsername">&nbsp;</div>
+      <div id="cardRankRow">
+        <span id="cardRank"></span>
+        <span id="cardPoints"></span>
+      </div>
+      <div id="cardMilestones">
+        <div id="cardNextGoal" class="milestone-line"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="recentRunsPanel">
+    <div id="recentRunsHeading">Recent Runs</div>
+    <div id="currentRun">
+      <div id="runCategory"></div>
+      <div id="runMeta">
+        <span id="runTime"></span>
+        <span id="runRank"></span>
+        <span id="runDate"></span>
+      </div>
+    </div>
+    <div id="recentRunsEmpty" class="hidden">No recent runs found.</div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var stars = document.getElementById("stars");
+  var bgBadge = document.getElementById("bgBadge");
+  var cardBadgeImg = document.getElementById("cardBadgeImg");
+  var cardUsername = document.getElementById("cardUsername");
+  var cardRank = document.getElementById("cardRank");
+  var cardPoints = document.getElementById("cardPoints");
+  var cardNextGoal = document.getElementById("cardNextGoal");
+  var currentRunEl = document.getElementById("currentRun");
+  var runCategoryEl = document.getElementById("runCategory");
+  var runTimeEl = document.getElementById("runTime");
+  var runRankEl = document.getElementById("runRank");
+  var runDateEl = document.getElementById("runDate");
+  var recentRunsEmpty = document.getElementById("recentRunsEmpty");
+
+  (function buildStars() {
+    var COUNT = 110;
+    for (var i = 0; i < COUNT; i++) {
+      var star = document.createElement("div");
+      star.className = "star";
+      var size = 1 + Math.random() * 2.4;
+      star.style.width = size + "px";
+      star.style.height = size + "px";
+      star.style.left = (Math.random() * 100) + "%";
+      star.style.top = (Math.random() * 100) + "%";
+      star.style.boxShadow = "0 0 " + (size * 2.5) + "px " + (size * 0.6) + "px rgba(255,255,255,0.75)";
+      star.style.animationDuration = (1.8 + Math.random() * 3.2) + "s";
+      star.style.animationDelay = (Math.random() * 5) + "s";
+      stars.appendChild(star);
+    }
+  })();
+
+  var currentUserId = null;
+
+  // Moss Total's own badge thresholds (mossranking.com/ranking-icons.php,
+  // game=2/Spelunky HD) - same flat, strictly-ascending points ladder as
+  // moss_milestone.html's own BADGE_LADDER (8 areas x 4 gem tiers each,
+  // 58,750 points per band, then one final "idol" cap). Duplicated here
+  // rather than shared since these are two independent static pages with
+  // no bundler between them - keep the two in sync if this ever changes.
+  var BG_LABELS = {
+    cog: "City of Gold", hell: "Hell", temple2: "Temple", mothership4: "Mothership",
+    icecaves: "Ice Caves", worm: "Worm", jungle: "Jungle", mines: "Mines",
+  };
+  var GEM_LABELS = {
+    emerald: "Emerald", sapphire: "Sapphire", ruby: "Ruby", diamond: "Diamond",
+    idol: "Supreme Grandmaster Spelunker",
+  };
+  var BADGE_AREA_SEQUENCE = ["mines", "jungle", "worm", "icecaves", "mothership4", "temple2", "cog", "hell"];
+  var BADGE_GEM_SEQUENCE = ["emerald", "sapphire", "ruby", "diamond"];
+  var BADGE_LADDER = (function () {
+    var BAND = 58750;
+    var ladder = [];
+    BADGE_AREA_SEQUENCE.forEach(function (bg, areaIdx) {
+      BADGE_GEM_SEQUENCE.forEach(function (gem, gemIdx) {
+        var rung = areaIdx * 4 + gemIdx;
+        ladder.push({ points: rung === 0 ? 1 : rung * BAND, bg: bg, gem: gem });
+      });
+    });
+    ladder.push({ points: ladder.length * BAND, bg: "hell", gem: "idol" });
+    return ladder;
+  })();
+  function parseBadgeUrl(url) {
+    if (!url) return null;
+    var bgM = /[?&]bg=([^&]+)/.exec(url);
+    var gemM = /[?&]rank=([^&]+)/.exec(url);
+    return { bg: bgM ? bgM[1] : null, gem: gemM ? gemM[1] : null };
+  }
+  // The very next rung at all (could be a same-area gem bump or a new
+  // area, whichever comes first) - this is the "badge rank" track.
+  function findNextBadgeRung(currentPoints) {
+    for (var i = 0; i < BADGE_LADDER.length; i++) {
+      if (BADGE_LADDER[i].points > currentPoints) return BADGE_LADDER[i];
+    }
+    return null;
+  }
+  // First rung strictly past currentPoints that's also a NEW area (skips
+  // over any remaining same-area gem tiers) - this is the "area rank"
+  // track, distinct from the badge track whenever there's still a gem
+  // tier or two left in the current area. With no known current area
+  // (currentBg null - nothing synced yet), every rung counts as a new
+  // area, same as findNextBadgeRung.
+  function findNextAreaRung(currentPoints, currentBg) {
+    for (var i = 0; i < BADGE_LADDER.length; i++) {
+      var rung = BADGE_LADDER[i];
+      if (rung.points > currentPoints && rung.bg !== currentBg) return rung;
+    }
+    return null;
+  }
+  // Mirrors moss_milestone.html's own labelBadgeMilestone naming exactly -
+  // a new area is named by the area alone ("Hell Rank"), a same-area gem
+  // bump names both ("Hell Emerald Rank"), and the final idol cap is just
+  // its own title (already reads as a rank on its own).
+  function labelBadgeRung(rung, currentBg) {
+    if (rung.gem === "idol") return GEM_LABELS.idol;
+    var areaLabel = BG_LABELS[rung.bg] || rung.bg;
+    if (!currentBg || rung.bg !== currentBg) return areaLabel + " Rank";
+    return areaLabel + " " + (GEM_LABELS[rung.gem] || rung.gem) + " Rank";
+  }
+
+  // Only the single closest goal is shown (not all three tracks at once) -
+  // mirrors moss_milestone.html's own showNextMilestoneProgress, which
+  // picks whichever of overall rank / next area / next badge-gem needs the
+  // fewest points, named specifically rather than a generic "Rank Up".
+  function renderMilestones(card) {
+    var currentPoints = card.totalPoints != null ? Number(card.totalPoints) : null;
+    if (currentPoints == null) {
+      cardNextGoal.textContent = "";
+      return;
+    }
+    var badgeInfo = parseBadgeUrl(card.rankBadgeUrl);
+    var currentBg = badgeInfo ? badgeInfo.bg : null;
+
+    // Passing the player directly above (abovePoints) takes the player
+    // from their current rank to the very next rank number up - named
+    // that specifically ("Rank 10") rather than a vague "Overall Rank",
+    // same reasoning as area/badge already naming exactly what's next.
+    var nextRankNumber = card.rank != null ? Number(card.rank) - 1 : null;
+    var pointsToRank = card.abovePoints != null ? Number(card.abovePoints) - currentPoints : null;
+    if (pointsToRank != null && pointsToRank <= 0) pointsToRank = null;
+
+    var areaRung = findNextAreaRung(currentPoints, currentBg);
+    var pointsToArea = areaRung ? areaRung.points - currentPoints : null;
+
+    var badgeRung = findNextBadgeRung(currentPoints);
+    var pointsToBadge = badgeRung ? badgeRung.points - currentPoints : null;
+
+    var candidates = [];
+    if (pointsToRank != null && nextRankNumber != null) candidates.push({ amount: pointsToRank, label: "Rank " + nextRankNumber });
+    if (pointsToArea != null) candidates.push({ amount: pointsToArea, label: (BG_LABELS[areaRung.bg] || areaRung.bg) + " Rank" });
+    if (pointsToBadge != null) candidates.push({ amount: pointsToBadge, label: labelBadgeRung(badgeRung, currentBg) });
+
+    if (!candidates.length) {
+      cardNextGoal.textContent = "";
+      return;
+    }
+    candidates.sort(function (a, b) { return a.amount - b.amount; });
+    cardNextGoal.textContent = Math.round(candidates[0].amount).toLocaleString() + " to " + candidates[0].label;
+  }
+
+  function renderCard(card) {
+    card = card || {};
+    if (card.rankBadgeUrl) {
+      bgBadge.style.backgroundImage = "url(" + card.rankBadgeUrl + ")";
+      if (cardBadgeImg.getAttribute("src") !== card.rankBadgeUrl) {
+        cardBadgeImg.classList.remove("visible");
+        cardBadgeImg.onload = function () { cardBadgeImg.classList.add("visible"); };
+        cardBadgeImg.src = card.rankBadgeUrl;
+      }
+    }
+    cardUsername.textContent = card.username || " ";
+    cardRank.textContent = card.rank != null ? "Rank #" + card.rank : "";
+    cardPoints.textContent = card.totalPoints != null ? Number(card.totalPoints).toLocaleString() : "";
+    renderMilestones(card);
+  }
+
+  function formatRunDate(dateStr) {
+    // "2026-12-02" -> "Dec 2, 2026"
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr || "");
+    if (!m) return dateStr || "";
+    var months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    var monthIdx = parseInt(m[2], 10) - 1;
+    var day = parseInt(m[3], 10);
+    return (months[monthIdx] || m[2]) + " " + day + ", " + m[1];
+  }
+
+  // Cycles through the recent runs one at a time (rather than listing
+  // them all at once) so the panel reads at a glance from across a
+  // stream. Re-started from the top whenever a fresh runs list comes in.
+  var recentRuns = [];
+  var runCycleIndex = 0;
+  var runCycleTimer = null;
+  var RUN_CYCLE_MS = 4000;
+  var RUN_FADE_MS = 220;
+
+  function renderCurrentRun(run) {
+    if (!run) {
+      currentRunEl.classList.remove("visible");
+      currentRunEl.classList.add("hidden");
+      recentRunsEmpty.classList.remove("hidden");
+      return;
+    }
+    recentRunsEmpty.classList.add("hidden");
+    currentRunEl.classList.remove("hidden");
+    currentRunEl.classList.remove("visible");
+    setTimeout(function () {
+      runCategoryEl.textContent = run.category || "";
+      runTimeEl.textContent = run.time ? "PB " + run.time : "";
+      runRankEl.textContent = run.rank != null ? "Rank #" + run.rank : "";
+      runDateEl.textContent = formatRunDate(run.date);
+      currentRunEl.classList.add("visible");
+    }, RUN_FADE_MS);
+  }
+
+  function startRunCycle() {
+    if (runCycleTimer) {
+      clearInterval(runCycleTimer);
+      runCycleTimer = null;
+    }
+    runCycleIndex = 0;
+    if (!recentRuns.length) {
+      renderCurrentRun(null);
+      return;
+    }
+    renderCurrentRun(recentRuns[0]);
+    if (recentRuns.length > 1) {
+      runCycleTimer = setInterval(function () {
+        runCycleIndex = (runCycleIndex + 1) % recentRuns.length;
+        renderCurrentRun(recentRuns[runCycleIndex]);
+      }, RUN_CYCLE_MS);
+    }
+  }
+
+  function renderRecentRuns(runs) {
+    recentRuns = (runs || []).slice(0, 5);
+    startRunCycle();
+  }
+
+  function requestRecentRuns() {
+    if (!currentUserId || !ws || ws.readyState !== WebSocket.OPEN) return;
+    ws.send(JSON.stringify({ type: "RequestRecentRuns", userId: currentUserId }));
+  }
+
+  // Initial state straight from disk (same loadServerPBs-style fetch
+  // index.html itself uses) - works even if index.html hasn't reconnected
+  // this session yet, same reasoning as exported_pbs.json.
+  async function loadServerProfileCard() {
+    try {
+      var res = await fetch("exported_profile_card.json", { cache: "no-store" });
+      if (!res.ok) return;
+      var card = await res.json();
+      if (card && card.userId) {
+        currentUserId = card.userId;
+        renderCard(card);
+        requestRecentRuns();
+      }
+    } catch (e) {
+      // non-fatal - exported_profile_card.json may not exist yet
+    }
+  }
+  loadServerProfileCard();
+
+  // Re-requested on an interval (not just once on load) so a BRB screen
+  // left up for a while still picks up a run submitted since it opened -
+  // unlike the player card (pushed live the instant index.html resyncs),
+  // there's no live-push equivalent for recent runs, since nothing here
+  // knows when a NEW run gets uploaded to MossRanking.
+  var RECENT_RUNS_REFRESH_MS = 3 * 60 * 1000;
+  setInterval(requestRecentRuns, RECENT_RUNS_REFRESH_MS);
+
+  var ws = null;
+  function connect() {
+    try {
+      ws = new WebSocket("ws://" + location.host + "/ws");
+    } catch (e) {
+      return;
+    }
+    ws.onmessage = function (evt) {
+      var msg;
+      try {
+        msg = JSON.parse(evt.data);
+      } catch (e) {
+        return;
+      }
+      if (msg.type === "ProfileCard" && msg.data) {
+        var isNewUser = msg.data.userId && msg.data.userId !== currentUserId;
+        currentUserId = msg.data.userId || currentUserId;
+        renderCard(msg.data);
+        if (isNewUser) requestRecentRuns();
+      } else if (msg.type === "RecentRuns" && msg.ok) {
+        renderRecentRuns(msg.runs);
+      }
+    };
+    ws.onopen = function () {
+      requestRecentRuns();
+    };
+    ws.onclose = function () {
+      setTimeout(connect, 2000);
+    };
+    ws.onerror = function () {
+      try { ws.close(); } catch (e) {}
+    };
+  }
+  connect();
+})();
+</script>
