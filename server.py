@@ -140,25 +140,6 @@ STATIC_FILES = {
     "/combo_compass.png": "combo_compass.png",
     "/combo_jetpack.png": "combo_jetpack.png",
     "/combo_mattock.png": "combo_mattock.png",
-    # Standalone Moss Points Milestone overlay (see "Moss Points Milestones"
-    # in index.html's Extras section) - its own separate OBS Browser
-    # Source/Scene, same reasoning as combo_tally.html above, so the player
-    # controls exactly when it's shown (switching to that scene) instead of
-    # it being baked into the main always-on overlay.
-    "/moss_milestone.html": "moss_milestone.html",
-    # Standalone BRB (Be Right Back) screen (see "BRB Screen" in
-    # index.html's Extras section) - same reasoning as the two above: its
-    # own OBS source so switching to it is the player's own call, not
-    # something baked into the always-on overlay.
-    "/brb_screen.html": "brb_screen.html",
-    # Sound effects for moss_milestone.html's milestone sequence (points
-    # roll chime/cha-ching, rank-up jelly-get, badge-reveal door stinger).
-    "/sounds/chime.wav": "sounds/chime.wav",
-    "/sounds/chaching.wav": "sounds/chaching.wav",
-    "/sounds/jelly_get.wav": "sounds/jelly_get.wav",
-    "/sounds/doorcrack.wav": "sounds/doorcrack.wav",
-    "/sounds/doorcrack2.wav": "sounds/doorcrack2.wav",
-    "/sounds/secret.wav": "sounds/secret.wav",
 }
 
 clients = set()
@@ -167,24 +148,6 @@ clients = set()
 # newly-connecting client could miss its initial category OR session state.
 latest_category_message = None
 latest_session_message = None
-# moss_milestone.html used to be the sole owner of its own playback queue
-# (its own mossMilestoneQueue), which meant index.html's "View Milestone
-# Queue" panel was blind to anything queued while that page wasn't even
-# loaded - OBS's "Shutdown source when not visible" unloads it entirely
-# between scene switches, so nothing existed to report state until the
-# player actually switched to that scene. The server now also keeps its
-# own authoritative list of not-yet-finished milestones - every
-# "MossMilestone" appends to it (see that handler), every
-# "MossMilestoneItemDone" (sent by moss_milestone.html once a sequence it
-# was playing actually finishes) removes from it - so index.html always
-# has something to show regardless of whether the overlay page exists
-# right now, and a freshly-(re)loaded moss_milestone.html can replay the
-# whole backlog instead of just the single latest item (see ws_handler).
-# Each entry is {"id", "data"}; ids are assigned here (not by
-# moss_milestone.html) so both this list and moss_milestone.html's own
-# queue/dismiss can refer to the exact same item.
-moss_milestone_queue = []
-moss_milestone_id_counter = 0
 EXPORT_PATH = APP_DIR / "exported_pbs.json"
 # Same idea as EXPORT_PATH, for hand-tweaked WR Splits overrides instead of
 # PBs - see the "SaveWrSplits" handler below.
@@ -194,13 +157,6 @@ EXPORT_PATH_WR = APP_DIR / "exported_wr_splits.json"
 # hand-editing of this one, it's only ever written wholesale from the
 # bundled default_wr_level_breakdown.json.
 EXPORT_PATH_WR_LEVELS = APP_DIR / "exported_wr_level_breakdown.json"
-# Same idea as EXPORT_PATH, for the BRB screen's player card (badge/rank/
-# points/username) - see the "SaveProfileCard" handler below. index.html
-# pushes this every time a sync/refresh actually changes one of those
-# fields, so brb_screen.html (its own separate OBS source, same reasoning
-# as combo_tally.html/moss_milestone.html) has something to show on load
-# without needing its own MossRanking sync UI at all.
-EXPORT_PATH_PROFILE = APP_DIR / "exported_profile_card.json"
 
 # Request: "i want to add my own custom hot keys" for the Shop Counter
 # overlay (combo_tally.html), bound from the dashboard (index.html) - and
@@ -311,9 +267,9 @@ def _apply_combo_hotkeys(loop):
 COMBO_OVERLAY_SETTINGS_PATH = APP_DIR / "combo_overlay_settings.json"
 COMBO_OVERLAY_SETTINGS_DEFAULTS = {
     "show_run_total": True,
-    "show_wins": True,
+    "show_wins": False,
     "totals_above": True,
-    "show_jtc_runs_since": True,
+    "show_jtc_runs_since": False,
     # Request: "make the inside a dragdown menu with several options on
     # how to call this" - a string setting (not bool like the others
     # above), so _coerce_combo_overlay_setting below picks the right
@@ -386,15 +342,6 @@ def serve_exported_pbs():
     # whatever you use for the dashboard - still starts from whatever was
     # last saved anywhere, instead of empty.
     data = EXPORT_PATH.read_bytes() if EXPORT_PATH.exists() else b"{}"
-    headers = Headers()
-    headers["Content-Type"] = "application/json"
-    headers["Content-Length"] = str(len(data))
-    return Response(200, "OK", headers, data)
-
-
-def serve_exported_profile_card():
-    # Same idea as serve_exported_pbs, for the BRB screen's player card.
-    data = EXPORT_PATH_PROFILE.read_bytes() if EXPORT_PATH_PROFILE.exists() else b"{}"
     headers = Headers()
     headers["Content-Type"] = "application/json"
     headers["Content-Length"] = str(len(data))
@@ -647,8 +594,6 @@ async def process_request(connection, request):
         return None  # let the websocket handshake proceed
     if path == "/exported_pbs.json":
         return serve_exported_pbs()
-    if path == "/exported_profile_card.json":
-        return serve_exported_profile_card()
     if path == "/exported_wr_splits.json":
         return serve_exported_wr_splits()
     if path == "/exported_wr_level_breakdown.json":
@@ -687,52 +632,33 @@ async def handle_client_message(websocket, message):
 
     elif msg_type == "SaveWrSplits":
         # Same idea as SavePBs just above, for hand-tweaked WR Splits
-        # overrides instead of PBs.
+        # overrides instead of PBs. levelBreakdown rides along on every
+        # call now (see index.html's own saveWrSplits) so the two exported
+        # files never drift apart - in particular so a WR-changed clear
+        # (index.html's "WorldRecordsRefreshed" handler deleting a stale
+        # category from both wrSplits AND wrLevelBreakdown) actually
+        # persists the level-breakdown side too, not just get overwritten
+        # back in by loadServerWrLevelBreakdown on the next reload.
         try:
             data = msg.get("data", {})
             EXPORT_PATH_WR.write_text(json.dumps(data, indent=2))
             print(f"Saved WR split overrides to {EXPORT_PATH_WR.name}")
+            level_breakdown = msg.get("levelBreakdown")
+            if level_breakdown is not None:
+                EXPORT_PATH_WR_LEVELS.write_text(json.dumps(level_breakdown, indent=2))
             await websocket.send(json.dumps({"type": "SaveAck", "ok": True}))
             others = clients - {websocket}
             if others:
-                update_msg = json.dumps({"type": "WrSplitsUpdated", "data": data})
+                update_data = {"type": "WrSplitsUpdated", "data": data}
+                if level_breakdown is not None:
+                    update_data["levelBreakdown"] = level_breakdown
+                update_msg = json.dumps(update_data)
                 await asyncio.gather(
                     *(client.send(update_msg) for client in others), return_exceptions=True
                 )
         except Exception as e:
             print(f"Failed to save WR split overrides: {e}")
             await websocket.send(json.dumps({"type": "SaveAck", "ok": False, "error": str(e)}))
-
-    elif msg_type == "SaveProfileCard":
-        # Pushed by index.html whenever a sync/refresh actually changes the
-        # synced rank/points/badge/username (not every websocket message -
-        # see its own sendProfileCardToServer) - persisted the same way as
-        # SavePBs above, so brb_screen.html's own fetch-on-load
-        # (loadServerPBs-style) always has the latest card even if it
-        # loads before index.html ever reconnects this session.
-        try:
-            data = msg.get("data", {})
-            EXPORT_PATH_PROFILE.write_text(json.dumps(data, indent=2))
-            await broadcast(json.dumps({"type": "ProfileCard", "data": data}), "profile_card")
-        except Exception as e:
-            print(f"Failed to save profile card: {e}")
-
-    elif msg_type == "RequestRecentRuns":
-        # brb_screen.html's own request for its "Recent Runs" list (see
-        # mossranking.scrape_recent_runs) - a request/response round trip
-        # like ProjectPbRank/RefreshMossTotal above, not broadcast or
-        # cached, since it's only ever useful to whichever client asked.
-        user_id = msg.get("userId")
-        print(f"Fetching recent runs for user ID {user_id!r}...")
-        try:
-            if not user_id:
-                raise ValueError("No user ID known for this profile yet.")
-            runs = await asyncio.to_thread(mossranking.scrape_recent_runs, user_id)
-            print(f"  -> {len(runs)} recent run(s) found")
-            await websocket.send(json.dumps({"type": "RecentRuns", "ok": True, "runs": runs}))
-        except Exception as e:
-            print(f"  -> recent runs fetch failed: {e}")
-            await websocket.send(json.dumps({"type": "RecentRuns", "ok": False, "error": str(e)}))
 
     elif msg_type == "LoadDefaultWrSplits":
         # Destructive, unlike RefreshWorldRecords' own backfill (which
@@ -901,52 +827,6 @@ async def handle_client_message(websocket, message):
                 "type": "PbRankProjected", "ok": False, "category": category, "error": str(e),
             }))
 
-    elif msg_type == "MossMilestone":
-        # index.html does all the actual detection/math (new-PB point
-        # delta, passed-a-player, rank-tier change - see its own
-        # checkMossMilestones-equivalent code) and just hands the result
-        # here. The server assigns it an id and holds onto it (see
-        # moss_milestone_queue above) until moss_milestone.html reports it
-        # done, so index.html's queue panel can show it immediately - even
-        # before the player switches to that overlay's own OBS scene -
-        # instead of waiting on that page to exist at all.
-        global moss_milestone_id_counter
-        moss_milestone_id_counter += 1
-        item = {"id": moss_milestone_id_counter, "data": msg.get("data", {})}
-        moss_milestone_queue.append(item)
-        await broadcast(json.dumps({"type": "MossMilestone", "data": item["data"], "id": item["id"]}), "moss_milestone")
-        await broadcast(json.dumps({"type": "MossMilestoneQueueState", "data": {"queued": moss_milestone_queue}}), "moss_milestone_queue")
-
-    elif msg_type == "MossMilestoneItemDone":
-        # moss_milestone.html reports this once a sequence it was playing
-        # has actually finished (see its playNextMossMilestone) - the only
-        # way the server finds out a queued item is done and can drop it
-        # from moss_milestone_queue above.
-        item_id = (msg.get("data") or {}).get("id")
-        moss_milestone_queue[:] = [it for it in moss_milestone_queue if it["id"] != item_id]
-        await broadcast(json.dumps({"type": "MossMilestoneQueueState", "data": {"queued": moss_milestone_queue}}), "moss_milestone_queue")
-
-    elif msg_type == "MossMilestoneQueueState":
-        # moss_milestone.html's own live {playing, queued} report (its own
-        # local queue, not this module's moss_milestone_queue) - richer
-        # than this module's flat list since it actually knows which item
-        # is mid-animation right now, so it's relayed through as-is and
-        # overrides the flatter view above for as long as that page stays
-        # connected.
-        await broadcast(json.dumps({"type": "MossMilestoneQueueState", "data": msg.get("data", {})}), "moss_milestone_queue")
-
-    elif msg_type == "DismissMossMilestoneQueueItem":
-        # Drop it from this module's own list too, not just relay - so a
-        # dismiss takes effect immediately even before moss_milestone.html
-        # is connected, instead of waiting on that page's next report.
-        item_id = (msg.get("data") or {}).get("id")
-        moss_milestone_queue[:] = [it for it in moss_milestone_queue if it["id"] != item_id]
-        await broadcast(json.dumps({"type": "MossMilestoneQueueState", "data": {"queued": moss_milestone_queue}}), "moss_milestone_queue")
-        # Still relayed (not cached - same as before) so moss_milestone.html,
-        # if it already pulled this item into its own local queue, drops it
-        # there too; a no-op there if the item is the one currently playing.
-        await broadcast(json.dumps({"type": "DismissMossMilestoneQueueItem", "data": msg.get("data", {})}), "dismiss_queue_item")
-
     elif msg_type == "SetComboHotkeys":
         action_id = msg.get("action")
         key_string = (msg.get("key") or "").strip()
@@ -1056,18 +936,6 @@ async def ws_handler(websocket):
             await websocket.send(latest_category_message)
         if latest_session_message is not None:
             await websocket.send(latest_session_message)
-        # Replay the whole backlog (not just the latest one) as individual
-        # "MossMilestone" sends, in order - lets a freshly-(re)loaded
-        # moss_milestone.html (switching to that scene reloads the page,
-        # since it's its own OBS source with "Shutdown source when not
-        # visible" on) pick up everything that queued up while it wasn't
-        # loaded and play through all of it, same as it already does for
-        # several landing while it's already connected. A connecting
-        # dashboard tab just ignores these (it only acts on
-        # "MossMilestoneQueueState" below).
-        for item in moss_milestone_queue:
-            await websocket.send(json.dumps({"type": "MossMilestone", "data": item["data"], "id": item["id"]}))
-        await websocket.send(json.dumps({"type": "MossMilestoneQueueState", "data": {"queued": moss_milestone_queue}}))
         # Current live state (not a "last broadcast message" replay like
         # the two above - combo_hotkeys is just read directly) so a
         # freshly opened dashboard tab renders the real bindings right away.
@@ -1086,11 +954,9 @@ async def broadcast(message, which):
         latest_category_message = message
     elif which == "session":
         latest_session_message = message
-    # else (any other label, e.g. "combo_bump"/"world_records"/
-    # "moss_milestone"/"moss_milestone_queue"/"dismiss_queue_item"): a
-    # one-shot action or something replayed straight from
-    # moss_milestone_queue instead (see ws_handler) - deliberately not
-    # cached as a single "latest message" here, unlike the branches above.
+    # else (any other label, e.g. "combo_bump"/"world_records"): a
+    # one-shot action - deliberately not cached as a single "latest
+    # message" here, unlike the branches above.
     if clients:
         await asyncio.gather(
             *(client.send(message) for client in clients), return_exceptions=True

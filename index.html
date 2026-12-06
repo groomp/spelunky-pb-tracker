@@ -939,46 +939,6 @@
     color: #fff;
   }
 
-  /* Moss Points Milestones' "View Milestone Queue" panel - one row per
-     item moss_milestone.html reports holding (see its own
-     broadcastMossMilestoneQueueState), top to bottom in play order. */
-  .moss-queue-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 6px 0;
-    border-bottom: 1px solid var(--mr-border);
-  }
-
-  .moss-queue-row:last-child {
-    border-bottom: none;
-  }
-
-  .moss-queue-row-text {
-    font-size: 0.9em;
-  }
-
-  /* The one actually playing right now isn't dismissable (see
-     dismissMossMilestoneQueueItem - it only ever acts on the WAITING
-     queue), so it's called out instead of sitting in the list looking
-     like just another row with a missing button. */
-  .moss-queue-row-playing .moss-queue-row-text {
-    color: var(--mr-orange-light);
-    font-weight: 600;
-  }
-
-  .moss-queue-empty {
-    opacity: 0.75;
-    font-size: 0.9em;
-    padding: 6px 0;
-  }
-
-  .moss-queue-dismiss-btn {
-    flex-shrink: 0;
-    padding: 4px 10px;
-    font-size: 0.85em;
-  }
 
   /* Forces its own full-width row in .inline-splits-edit's flex-wrap
      layout (same trick as .copy-splits-row), right-aligned so the trash
@@ -2512,7 +2472,7 @@
 
   <section id="extrasSection">
     <h2>Extras</h2>
-      <button type="button" class="copy-btn customize-toggle secondary-btn">Manual Shop Tracker</button>
+      <button type="button" class="copy-btn customize-toggle">Manual Shop Tracker</button><span class="new-badge">New</span>
       <div class="customize-body hidden">
       <p class="how-to-note">Copy link into OBS browser source. Set your global hotkeys here. Add Run total/Wins from the session tracker.</p>
       <div class="link-row">
@@ -2531,8 +2491,8 @@
       <h3 class="hotkey-table-label">Overlay Rows</h3>
       <div class="link-opts-vertical">
         <label><input type="checkbox" id="showRunTotalCheck" checked> Include run total?</label>
-        <label><input type="checkbox" id="showWinsCheck" checked> Include wins?</label>
-        <label><input type="checkbox" id="showJtcRunsSinceCheck" checked> Include runs since last "<span class="jtc-label-dropdown" id="jtcRunsSinceLabelDropdown">
+        <label><input type="checkbox" id="showWinsCheck"> Include wins?</label>
+        <label><input type="checkbox" id="showJtcRunsSinceCheck"> Include runs since last "<span class="jtc-label-dropdown" id="jtcRunsSinceLabelDropdown">
             <button type="button" class="jtc-label-dropdown-btn" id="jtcRunsSinceLabelBtn" aria-haspopup="true" aria-expanded="false">
               <span class="hotkey-combo-icons" id="jtcRunsSinceLabelBtnIcons">
                 <img src="combo_jetpack.png" alt="Jetpack">
@@ -2615,53 +2575,6 @@
       </div>
       </div>
 
-      <button type="button" class="copy-btn customize-toggle secondary-btn">Moss Points Milestones</button>
-      <div class="customize-body hidden">
-      <div class="link-row">
-        <input type="text" id="mossMilestoneLinkInput" readonly>
-        <button id="copyMossMilestoneLinkBtn" class="copy-btn icon-btn" title="Copy" aria-label="Copy">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-          </svg>
-        </button>
-      </div>
-
-      <button type="button" class="copy-btn customize-toggle secondary-btn">Test</button>
-      <div class="customize-body hidden">
-      <div class="estimate-form-row">
-        <span class="estimate-form-label">Test Gem</span>
-        <span id="testGemSelectMount"></span>
-      </div>
-      <div class="estimate-form-row">
-        <span class="estimate-form-label">Test Background</span>
-        <span id="testBgSelectMount"></span>
-      </div>
-      <div class="estimate-form-row">
-        <span class="estimate-form-label">Test Scenario</span>
-        <span id="testScenarioSelectMount"></span>
-      </div>
-      <button type="button" id="sendTestScenarioBtn" class="copy-btn secondary-btn">Send Test</button>
-      </div>
-
-      <button type="button" id="viewMossMilestoneQueueBtn" class="copy-btn customize-toggle secondary-btn">View Milestone Queue (<span id="mossMilestoneQueueCount">0</span>)</button>
-      <div class="customize-body hidden">
-      <div id="mossMilestoneQueueList"></div>
-      </div>
-      </div>
-
-      <button type="button" class="copy-btn customize-toggle secondary-btn">BRB Screen</button>
-      <div class="customize-body hidden">
-      <div class="link-row">
-        <input type="text" id="brbScreenLinkInput" readonly>
-        <button id="copyBrbScreenLinkBtn" class="copy-btn icon-btn" title="Copy" aria-label="Copy">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-          </svg>
-        </button>
-      </div>
-      </div>
   </section>
 
   <section id="pbSection">
@@ -2958,10 +2871,8 @@
   const SYNCED_RANK_BADGE_KEY = "pbTracker.syncedRankBadge";
   const SYNCED_TOTAL_POINTS_KEY = "pbTracker.syncedTotalPoints";
   // The player immediately above on the Moss Total leaderboard (rank - 1)
-  // as of the last real sync - used to detect "passed a player" the
-  // instant a new PB's estimated point gain crosses their total (see
-  // estimateMossPointDelta/checkMossMilestones). Cleared out (both keys
-  // removed) whenever a sync comes back with the user already at rank 1,
+  // as of the last real sync. Cleared out (both keys removed) whenever a
+  // sync comes back with the user already at rank 1,
   // same "only touch what this sync actually returned" rule as the rest
   // of this block - see the MossRankingSynced handler.
   const SYNCED_ABOVE_NAME_KEY = "pbTracker.syncedAboveName";
@@ -3137,9 +3048,9 @@
 
   // Lightweight sibling of a full "SyncMossRanking" - re-scrapes just
   // rank/abovePoints (see server.py's "RefreshMossTotal" handler) so the
-  // overall-rank estimate behind showMossRankCard's "X Moss Points to
-  // Rank Up!" text isn't working off a standings snapshot that's gone
-  // stale while OTHER players kept earning points. Fired once alongside
+  // dashboard's own overall-rank display isn't working off a standings
+  // snapshot that's gone stale while OTHER players kept earning points.
+  // Fired once alongside
   // requestPbRankProjection on every real PB (see maybeRecordSessionPb) -
   // not on a timer/interval, and not throttled, so each new PB gets
   // exactly one refresh.
@@ -3147,28 +3058,6 @@
     if (!syncedUserId) return;
     if (!(ws && ws.readyState === WebSocket.OPEN)) return;
     ws.send(JSON.stringify({ type: "RefreshMossTotal", userId: syncedUserId }));
-  }
-
-  // Pushes the current synced player card (badge/rank/points/username) to
-  // the server for brb_screen.html - its own separate OBS source, with no
-  // MossRanking sync UI of its own, so this is the only way it ever finds
-  // out who the current profile even is. Called after MossRankingSynced/
-  // MossTotalRefreshed actually update one of these fields (not on every
-  // websocket message) - see those handlers below.
-  function sendProfileCardToServer() {
-    if (!syncedUserId) return;
-    if (!(ws && ws.readyState === WebSocket.OPEN)) return;
-    ws.send(JSON.stringify({
-      type: "SaveProfileCard",
-      data: {
-        userId: syncedUserId,
-        username: syncedUsername,
-        rank: syncedRank != null ? Number(syncedRank) : null,
-        totalPoints: syncedTotalPoints != null ? Number(syncedTotalPoints) : null,
-        rankBadgeUrl: syncedRankBadge,
-        abovePoints: syncedAbovePoints != null ? Number(syncedAbovePoints) : null,
-      },
-    }));
   }
 
   // The most recently projected rank/rating for a LIVE completion of
@@ -3183,81 +3072,6 @@
   // back up by time so a stale projection for an earlier completion of
   // the same category is never shown for a different, later one.
   const liveRankProjections = new Map();
-
-  // --- Moss Points milestone animations (new-PB point gain, passed-a-
-  // player, new rank tier) - see renderMossMilestoneBanner and
-  // checkMossMilestones below for the actual trigger/render logic. This
-  // block is just the point-delta math itself, built straight from
-  // MossRanking's own documented formula (Rating Points + Completion
-  // Bonus + Performance Bonus per category, non-Main leaderboards'
-  // category total divided by 10) using data this app already has -
-  // same "instant local estimate" precedent as liveRankProjections
-  // itself, since the real mossranking.com site only reflects a run
-  // within ~10 minutes of it being manually uploaded there.
-  const MAIN_CHALLENGE_GROUP = "Main Challenge";
-  function parseRatingPct(ratingStr) {
-    if (!ratingStr) return null;
-    const m = /([\d.]+)\s*%/.exec(ratingStr);
-    return m ? parseFloat(m[1]) : null;
-  }
-  // oldRatingPct/hadPriorPb describe the category's state the INSTANT
-  // BEFORE this completion (captured in maybeRecordSessionPb, before any
-  // save overwrites it - see pendingMossDeltaContext) - not pb.rating by
-  // the time this resolves, which may already be the new value if the
-  // player clicked "Save PB & Splits" in the meantime. group is whichever
-  // PROFILE_GROUPS group scrape_profile found this category under last
-  // time it was actually synced (pb.group) - unknowable for a category
-  // with no prior PB at all, so a never-before-seen category falls back
-  // to "Main Speed" (what every ordinary timed full-game category is),
-  // same "estimate, not gospel" standing as the rest of this feature.
-  function estimateMossPointDelta(oldRatingPct, newRatingPct, group, hadPriorPb) {
-    if (newRatingPct == null) return 0;
-    const isMainChallenge = group === MAIN_CHALLENGE_GROUP;
-    const isSubRanking = !!group && !group.startsWith("Main");
-    const rMax = isMainChallenge ? 10000 : 100000;
-    const cBonus = isMainChallenge ? 90000 : 5000;
-    const oldR = hadPriorPb && oldRatingPct != null ? (oldRatingPct / 100) * rMax : 0;
-    const newR = (newRatingPct / 100) * rMax;
-    const deltaR = newR - oldR;
-    const deltaC = hadPriorPb ? 0 : cBonus;
-    const oldHadP = hadPriorPb && !isMainChallenge && oldRatingPct != null && oldRatingPct >= 20;
-    const newHasP = !isMainChallenge && newRatingPct >= 20;
-    const deltaP = newHasP && !oldHadP ? 5000 : 0;
-    let delta = deltaR + deltaC + deltaP;
-    if (isSubRanking) delta = delta / 10;
-    return Math.round(delta);
-  }
-
-  // category -> {time, oldRatingPct, group, hadPriorPb}, set only when the
-  // player actually clicks "Save PB & Splits" for a detected session PB
-  // (see that button's own handler) - NOT at detection time. Overlays
-  // (moss_milestone.html/brb_screen.html) must only ever update once the
-  // player has actually confirmed a PB is real and worth saving; dismissing
-  // a detected PB instead must leave them completely untouched, which this
-  // being unset unless/until Save is clicked guarantees. oldRatingPct/
-  // group/hadPriorPb still come from a snapshot taken back at the instant
-  // the completion was first detected (see sessionPbs' own entry fields),
-  // not read fresh here - by the time Save is clicked, pbs[category] is
-  // about to be (or already was) overwritten with this same unsynced PB,
-  // so reading it fresh here would compare the new time against itself.
-  // Consumed (and deleted) the moment the matching PbRankProjected
-  // response lands, matched by time so a later, different completion of
-  // the same category never resolves against a stale context meant for an
-  // earlier one.
-  const pendingMossDeltaContext = new Map();
-  // Running total of estimated Moss Points gained this session that the
-  // real mossranking.com site doesn't know about yet (no manual upload +
-  // resync has happened since) - added on top of syncedTotalPoints to
-  // show/compare an up-to-date estimate. Deliberately NOT persisted - a
-  // fresh page load has no session to carry an unconfirmed estimate over
-  // from, and the next real sync (see the MossRankingSynced handler)
-  // replaces this with the server's own authoritative number anyway.
-  let unsyncedMossPointsDelta = 0;
-  // Same idea as unsyncedMossPointsDelta, but for the ordinal rank number
-  // shown on the rank card: decremented by 1 each time a "justPassed"
-  // crossing happens (see the PbRankProjected handler), reset to 0
-  // whenever a real sync hands back an authoritative syncedRank.
-  let unsyncedMossRankDelta = 0;
 
   let pbs = loadPBs();
   let currentCategory = null;
@@ -3369,10 +3183,20 @@
       return {};
     }
   }
-  function saveWrSplits(wrSplits) {
+  // levelBreakdown is optional and deliberately NOT sent on every call -
+  // wrLevelBreakdown may still be its localStorage-only default (possibly
+  // empty, or stale) for a moment right after page load, before
+  // loadServerWrLevelBreakdown's own fetch resolves, and sending an empty
+  // {} here would overwrite the server's real exported_wr_level_breakdown
+  // .json with nothing. Only pass it explicitly from a call site that's
+  // deliberately changing wrLevelBreakdown itself (see the
+  // "WorldRecordsRefreshed" handler's WR-changed clear below).
+  function saveWrSplits(wrSplits, levelBreakdown) {
     localStorage.setItem(WR_SPLITS_STORAGE_KEY, JSON.stringify(wrSplits));
     if (ws && ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify({ type: "SaveWrSplits", data: wrSplits }));
+      const payload = { type: "SaveWrSplits", data: wrSplits };
+      if (levelBreakdown) payload.levelBreakdown = levelBreakdown;
+      ws.send(JSON.stringify(payload));
     }
   }
 
@@ -4160,9 +3984,8 @@
   // the instant completedRunSnapshot itself resets to null on page load,
   // which nextCompletedRunSnapshot/the completedRunSnapshot !== check in
   // renderDisplay can't tell apart from a genuinely new completion -
-  // without this, every reconnect re-recorded the same session PB and
-  // re-sent its "MossMilestone" (duplicate dashboard entries, duplicate
-  // Moss Points credited once the overlay actually plays them). Persisted
+  // without this, every reconnect re-recorded the same session PB
+  // (duplicate dashboard entries). Persisted
   // (not just an in-memory var) so it survives the very reload/reconnect
   // it's guarding against. category + the exact completion time (to the
   // millisecond) is specific enough that two genuinely different
@@ -4455,124 +4278,6 @@
   wireCopyButton(copyCompactLinkBtn, compactLinkInput);
   document.getElementById("shopCounterLinkInput").value = `${location.origin}/combo_tally.html`;
   wireCopyButton(document.getElementById("copyShopCounterLinkBtn"), document.getElementById("shopCounterLinkInput"));
-  document.getElementById("mossMilestoneLinkInput").value = `${location.origin}/moss_milestone.html`;
-  wireCopyButton(document.getElementById("copyMossMilestoneLinkBtn"), document.getElementById("mossMilestoneLinkInput"));
-  document.getElementById("brbScreenLinkInput").value = `${location.origin}/brb_screen.html`;
-  wireCopyButton(document.getElementById("copyBrbScreenLinkBtn"), document.getElementById("brbScreenLinkInput"));
-  // Real gem/background values scraped live off mossranking.com's own
-  // leaderboard badge images (spelunkers.mossranking.com/rank.png?game=2&
-  // bg=<bg>&rank=<gem>&spelunker=<n>) - lets the test button preview any
-  // combination without needing a real sync to show it.
-  const testGemSelect = buildCustomDropdown("testGemSelect", [
-    { value: "emerald", label: "Emerald" },
-    { value: "sapphire", label: "Sapphire" },
-    { value: "ruby", label: "Ruby" },
-    { value: "diamond", label: "Diamond" },
-    { value: "idol", label: "Supreme Grandmaster" },
-  ], "ruby");
-  document.getElementById("testGemSelectMount").replaceWith(testGemSelect);
-  const testBgSelect = buildCustomDropdown("testBgSelect", [
-    { value: "cog", label: "Cog" },
-    { value: "hell", label: "Hell" },
-    { value: "temple2", label: "Temple" },
-    { value: "mothership4", label: "Mothership" },
-    { value: "icecaves", label: "Ice Caves" },
-    { value: "worm", label: "Worm" },
-    { value: "jungle", label: "Jungle" },
-    { value: "mines", label: "Mines" },
-  ], "cog");
-  document.getElementById("testBgSelectMount").replaceWith(testBgSelect);
-  // One button, one dropdown to pick which of the 4 test sends actually
-  // fires - replaces what used to be 4 separate buttons.
-  const testScenarioSelect = buildCustomDropdown("testScenarioSelect", [
-    { value: "milestone", label: "Send Test Milestone" },
-    { value: "badge_transform", label: "Badge Transform (City of Gold → Hell)" },
-    { value: "gem_change", label: "Gem Change (Hell Emerald → Hell Sapphire)" },
-    { value: "two_pbs", label: "2 PBs Back-to-Back" },
-    { value: "no_rank_change", label: "PB, No Rank Up (Points to Next Goal)" },
-  ], "milestone");
-  document.getElementById("testScenarioSelectMount").replaceWith(testScenarioSelect);
-  const TEST_SCENARIO_SENDERS = {
-    milestone: sendTestMossMilestone,
-    badge_transform: sendTestBadgeTransform,
-    gem_change: sendTestGemChange,
-    two_pbs: sendTestTwoMossMilestones,
-    no_rank_change: sendTestNoRankChange,
-  };
-  document.getElementById("sendTestScenarioBtn").addEventListener("click", () => {
-    const send = TEST_SCENARIO_SENDERS[testScenarioSelect.value];
-    if (send) send();
-  });
-
-  // "View Milestone Queue" panel (Moss Points Milestones) -
-  // moss_milestone.html is the only thing that actually HOLDS the queue
-  // (see its own mossMilestoneQueue/mossMilestonePlayingItem); this
-  // dashboard just mirrors whatever it last reported (see the
-  // "MossMilestoneQueueState" case in ws.onmessage below) and lets you
-  // dismiss a WAITING item by sending "DismissMossMilestoneQueueItem" for
-  // it to act on - the one actually playing isn't dismissable from here
-  // (see moss_milestone.html's own dismissMossMilestoneQueueItem).
-  let mossMilestoneQueueState = { playing: null, queued: [] };
-  const mossMilestoneQueueCountEl = document.getElementById("mossMilestoneQueueCount");
-  const mossMilestoneQueueListEl = document.getElementById("mossMilestoneQueueList");
-
-  function formatMossMilestoneQueueItem(data) {
-    data = data || {};
-    const parts = [];
-    parts.push(data.category ? (data.time ? `${data.category} - ${data.time}` : data.category) : "Milestone");
-    if (data.fromPoints != null && data.toPoints != null) {
-      const gain = Math.round(data.toPoints - data.fromPoints);
-      if (gain > 0) parts.push(`+${gain.toLocaleString()}`);
-    }
-    if (data.fromRank != null && data.toRank != null && data.toRank !== data.fromRank) {
-      parts.push(`#${data.fromRank} → #${data.toRank}`);
-    }
-    return parts.join(" · ");
-  }
-
-  function renderMossMilestoneQueuePanel() {
-    const queued = mossMilestoneQueueState.queued || [];
-    const total = (mossMilestoneQueueState.playing ? 1 : 0) + queued.length;
-    mossMilestoneQueueCountEl.textContent = String(total);
-    mossMilestoneQueueListEl.innerHTML = "";
-    if (!total) {
-      const empty = document.createElement("div");
-      empty.className = "moss-queue-empty";
-      empty.textContent = "Nothing queued.";
-      mossMilestoneQueueListEl.appendChild(empty);
-      return;
-    }
-    if (mossMilestoneQueueState.playing) {
-      const row = document.createElement("div");
-      row.className = "moss-queue-row moss-queue-row-playing";
-      const text = document.createElement("span");
-      text.className = "moss-queue-row-text";
-      text.textContent = "Now Playing: " + formatMossMilestoneQueueItem(mossMilestoneQueueState.playing.data);
-      row.appendChild(text);
-      mossMilestoneQueueListEl.appendChild(row);
-    }
-    queued.forEach((item) => {
-      const row = document.createElement("div");
-      row.className = "moss-queue-row";
-      const text = document.createElement("span");
-      text.className = "moss-queue-row-text";
-      text.textContent = formatMossMilestoneQueueItem(item.data);
-      row.appendChild(text);
-      const dismissBtn = document.createElement("button");
-      dismissBtn.type = "button";
-      dismissBtn.className = "copy-btn danger-btn moss-queue-dismiss-btn";
-      dismissBtn.textContent = "Dismiss";
-      dismissBtn.addEventListener("click", () => {
-        if (ws && ws.readyState === WebSocket.OPEN) {
-          ws.send(JSON.stringify({ type: "DismissMossMilestoneQueueItem", data: { id: item.id } }));
-        }
-      });
-      row.appendChild(dismissBtn);
-      mossMilestoneQueueListEl.appendChild(row);
-    });
-  }
-  renderMossMilestoneQueuePanel();
-
   // --- Shop Counter global hotkeys (request: "i want to add my own custom
   // hot keys" + "add any user editable stuff on the localhost main page
   // not on the overlay itself") - the overlay (combo_tally.html) is
@@ -5852,16 +5557,6 @@
       // entry, including an earlier legitimate completion of the same
       // category.
       provisionalSnapshot: snapshot,
-      // Snapshotted now, before anything about this category's own stored
-      // pb can change - used to estimate the Moss Points gain ONLY if/when
-      // "Save PB & Splits" is actually clicked for this entry (see that
-      // button's own handler, which feeds these into pendingMossDeltaContext
-      // right before requesting a fresh projection). Dismissing this entry
-      // instead just lets it get garbage-collected with the rest of the
-      // entry, with no overlay effect at all.
-      oldRatingPct: pb ? parseRatingPct(pb.rating) : null,
-      groupForDelta: pb ? pb.group : null,
-      hadPriorPb: !!(pb && pb.time),
     });
     renderSessionPbBanner();
     if (!sessionPbReviewSection.classList.contains("hidden")) renderSessionPbReview();
@@ -5958,21 +5653,6 @@
       saveBtn.className = "copy-btn";
       saveBtn.textContent = "Save PB & Splits";
       saveBtn.addEventListener("click", () => {
-        // Only NOW (actually clicking Save, not just detecting the PB) is
-        // the Moss Points/rank overlay estimate allowed to update - see
-        // pendingMossDeltaContext's own comment. Set before pbs[category]
-        // is overwritten below, using the rating snapshot taken back when
-        // this entry was first detected (entry.oldRatingPct etc.), not a
-        // fresh read of pbs[entry.category] here (which is about to become
-        // THIS same unsynced PB). Matched against the fresh projection
-        // requested below by time, so this only ever resolves once, for
-        // this exact save.
-        pendingMossDeltaContext.set(entry.category, {
-          time: entry.time,
-          oldRatingPct: entry.oldRatingPct,
-          group: entry.groupForDelta,
-          hadPriorPb: entry.hadPriorPb,
-        });
         // rank/rating are left as whatever the PB being replaced had -
         // genuinely stale, not just unsynced, since they describe a
         // different time entirely now. date is NOT left stale, unlike
@@ -6581,202 +6261,6 @@
       spawnNewPbSparkles(lineEl);
     }
     lastNewCompletionSnapshotByEl.set(lineEl, snapshot);
-  }
-
-  // Hands the actual celebration off to moss_milestone.html - its own
-  // separate OBS Browser Source/Scene (see the Extras section), so the
-  // player controls exactly when it's shown by switching scenes, instead
-  // of it being forced into this main overlay. server.py relays this to
-  // every connected client (most importantly that page) and remembers the
-  // last one so (re)connecting to it - e.g. switching to its Scene with
-  // "Shutdown source when not visible" on - replays it. See
-  // server.py's "MossMilestone" handler.
-  function sendMossMilestone(data) {
-    if (ws && ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify({ type: "MossMilestone", data }));
-    }
-  }
-  // Single unified "rank card" payload for moss_milestone.html: fromRank/
-  // fromPoints are what it should start its slot-machine roll from,
-  // toRank/toPoints are what it settles on, badgeUrl is whatever tier
-  // badge image to display (defaults to the current one - only a real
-  // resync's tier-change path passes a different one), fromBadgeUrl is
-  // the badge it's transforming FROM (only passed by that same tier-change
-  // path and by the test buttons below) - moss_milestone.html only plays
-  // the shake/burst/"X Rank Achieved!" treatment when it's given one to
-  // compare against; otherwise badgeUrl (if any) is just shown directly.
-  // abovePoints (the Moss Total leaderboard player directly above - see
-  // scrape_total_points) lets it tell the player how many points separate
-  // them from their NEXT overall rank, used only when this check turns up
-  // no actual change to celebrate (see its own "nothing changed" fallback).
-  // category/time (only known when this card is for a specific live PB,
-  // not a bare resync) let moss_milestone.html show which run earned it,
-  // alongside "New PB Achieved!".
-  function showMossRankCard(fromRank, toRank, fromPoints, toPoints, badgeUrl, fromBadgeUrl, abovePoints, category, time) {
-    const resolvedBadge = badgeUrl || syncedRankBadge || null;
-    const nothingChanged = fromRank === toRank && fromPoints === toPoints && !badgeUrl;
-    // Still worth sending with nothing changed as long as there's enough
-    // to tell the player how close their next milestone is (an above-
-    // player to compare against, or at least a current badge to look up
-    // on the points ladder) - a truly uninformative call (neither) stays
-    // a no-op, same as before.
-    if (nothingChanged && abovePoints == null && !resolvedBadge) return;
-    sendMossMilestone({
-      fromRank, toRank, fromPoints, toPoints, badgeUrl: resolvedBadge, fromBadgeUrl,
-      abovePoints: abovePoints != null ? abovePoints : null,
-      category: category ? shortenCategoryForDisplay(category) : null, time: time || null,
-    });
-  }
-  // Every test button below deliberately ignores whatever's actually
-  // synced - the point of these is previewing how the card reads for a
-  // wide range of different players (low totals, mid-ladder, right near
-  // the final idol cap, etc.), not just your own current standing. A
-  // fresh random points total/rank is rolled on every single test send.
-  function randomTestBasePoints() {
-    // Spans comfortably below the ladder's lowest rung through just past
-    // the final idol cap (33 rungs * 58,750 = 1,940,250 - see
-    // moss_milestone.html's own BADGE_LADDER), so any area/gem tier is
-    // reachable by some test click, not only the range your own real
-    // total happens to sit in.
-    return Math.floor(Math.random() * 2100000);
-  }
-  function randomTestBaseRank() {
-    return 2 + Math.floor(Math.random() * 149);
-  }
-  // "Send Test Milestone" button (Extras section) - lets the player
-  // preview/calibrate the rank card on their real OBS Browser Source
-  // without needing an actual PB or sync, by faking a plausible gain off
-  // a random points/rank scenario (see randomTestBasePoints/
-  // randomTestBaseRank above).
-  function sendTestMossMilestone() {
-    const basePoints = randomTestBasePoints();
-    const baseRank = randomTestBaseRank();
-    const testGain = 2500 + Math.floor(Math.random() * 5000);
-    const toRank = baseRank > 1 ? baseRank - 1 : baseRank;
-    // Always built from the Test Gem/Background dropdowns (not whatever's
-    // actually synced) - the whole point of these controls is previewing
-    // combinations on demand, independent of your real current badge.
-    const gem = testGemSelect.value;
-    const bg = testBgSelect.value;
-    const badgeUrl = `https://spelunkers.mossranking.com/rank.png?game=2&bg=${bg}&rank=${gem}&spelunker=13`;
-    // Category/time preview, built from a REAL loaded category (picked at
-    // random) rather than a made-up name - with nothing synced yet
-    // there's nothing real to show, so the test card just omits that line.
-    const testCategoryNames = Object.keys(pbs);
-    const testCategory = testCategoryNames.length
-      ? testCategoryNames[Math.floor(Math.random() * testCategoryNames.length)]
-      : null;
-    const testPb = testCategory ? pbs[testCategory] : null;
-    showMossRankCard(
-      baseRank, toRank, basePoints, basePoints + testGain, badgeUrl, null, null,
-      testCategory, testPb && testPb.time ? testPb.time : null
-    );
-  }
-  // Dedicated demo for the full-area badge transform (see
-  // moss_milestone.html's transformBadge/classifyBadgeChange) - City of
-  // Gold (bg=cog, yellow) to Hell (bg=hell, red), with the rank and points
-  // both bumped too (12 -> 11, plus a test points gain) so the whole
-  // sequence (points roll, rank-up shake, badge shake/burst, and the
-  // "Hell Rank Achieved!" banner) plays end to end instead of just the
-  // badge on its own. fromBadgeUrl resets the displayed badge to the City
-  // of Gold variant first, so the demo always starts clean regardless of
-  // whatever badge was last shown.
-  function sendTestBadgeTransform() {
-    const basePoints = randomTestBasePoints();
-    const baseRank = randomTestBaseRank();
-    const testGain = 2500 + Math.floor(Math.random() * 5000);
-    const toRank = baseRank > 1 ? baseRank - 1 : baseRank;
-    const gem = testGemSelect.value;
-    const fromBadgeUrl = `https://spelunkers.mossranking.com/rank.png?game=2&bg=cog&rank=${gem}&spelunker=13`;
-    const badgeUrl = `https://spelunkers.mossranking.com/rank.png?game=2&bg=hell&rank=${gem}&spelunker=13`;
-    sendMossMilestone({
-      fromRank: baseRank, toRank,
-      fromPoints: basePoints, toPoints: basePoints + testGain,
-      fromBadgeUrl, badgeUrl,
-    });
-  }
-  // Companion demo for the OTHER badge-change case: a gem-tier change
-  // WITHIN the same area (e.g. Hell Emerald -> Hell Sapphire) - still gets
-  // the full shake/burst treatment, just a different banner ("Hell
-  // Sapphire Rank Achieved!" instead of naming the area alone). Always
-  // demoed within Hell specifically rather than the Test Background
-  // dropdown's current value - the area isn't the point of this one.
-  function sendTestGemChange() {
-    const basePoints = randomTestBasePoints();
-    const baseRank = randomTestBaseRank();
-    const testGain = 2500 + Math.floor(Math.random() * 5000);
-    const toRank = baseRank > 1 ? baseRank - 1 : baseRank;
-    const fromBadgeUrl = `https://spelunkers.mossranking.com/rank.png?game=2&bg=hell&rank=emerald&spelunker=13`;
-    const badgeUrl = `https://spelunkers.mossranking.com/rank.png?game=2&bg=hell&rank=sapphire&spelunker=13`;
-    sendMossMilestone({
-      fromRank: baseRank, toRank,
-      fromPoints: basePoints, toPoints: basePoints + testGain,
-      fromBadgeUrl, badgeUrl,
-    });
-  }
-  // Fires two "MossMilestone" sends back-to-back (no delay between them)
-  // - simulates two categories PBing in the same run, to demo/verify
-  // moss_milestone.html's queue (see its own mossMilestoneQueue) plays
-  // each one's full sequence in order instead of the second stomping the
-  // first mid-animation. The second builds on the first's resulting rank/
-  // points, same as a real second PB would.
-  function sendTestTwoMossMilestones() {
-    const basePoints = randomTestBasePoints();
-    const baseRank = randomTestBaseRank();
-    const gem = testGemSelect.value;
-    const bg = testBgSelect.value;
-    const badgeUrl = `https://spelunkers.mossranking.com/rank.png?game=2&bg=${bg}&rank=${gem}&spelunker=13`;
-    const testCategoryNames = Object.keys(pbs);
-    const pick = (i) => testCategoryNames.length ? testCategoryNames[i % testCategoryNames.length] : null;
-
-    const gain1 = 2500 + Math.floor(Math.random() * 5000);
-    const rank1 = baseRank > 1 ? baseRank - 1 : baseRank;
-    const cat1 = pick(0);
-    showMossRankCard(
-      baseRank, rank1, basePoints, basePoints + gain1, badgeUrl, null, null,
-      cat1, cat1 && pbs[cat1] && pbs[cat1].time ? pbs[cat1].time : null
-    );
-
-    const gain2 = 2500 + Math.floor(Math.random() * 5000);
-    const rank2 = rank1 > 1 ? rank1 - 1 : rank1;
-    const cat2 = testCategoryNames.length > 1 ? pick(1) : cat1;
-    showMossRankCard(
-      rank1, rank2, basePoints + gain1, basePoints + gain1 + gain2, badgeUrl, null, null,
-      cat2, cat2 && pbs[cat2] && pbs[cat2].time ? pbs[cat2].time : null
-    );
-  }
-  // Demo for a PB that gains points but reaches neither a new overall rank
-  // nor a new badge tier - handleMossMilestone's "nothing to celebrate
-  // yet" fallback (see its runBadgeCheck -> showNextMilestoneProgress),
-  // which names whichever of next rank / next area / next badge-gem is
-  // closest ("X Moss Points to Rank <N>!"/"X Moss Points to <area> Rank!"/
-  // "X Moss Points to <area> <gem> Rank!"). fromRank/toRank are
-  // deliberately equal (no rank movement) and fromBadgeUrl is omitted (no
-  // tier reached), so only the "+gain" step and that "X Moss Points to
-  // ___!" line ever play. badgeUrl (current, unchanged) comes from the
-  // Test Gem/Background dropdowns so the area/gem track has a real
-  // current area to measure from, same as the other test buttons - all
-  // three of abovePoints/points/rank are randomized fresh each send so
-  // which track wins varies from click to click.
-  function sendTestNoRankChange() {
-    const basePoints = randomTestBasePoints();
-    const baseRank = randomTestBaseRank();
-    // Small on purpose (unlike the other test buttons' 2500-7500) - a PB
-    // that barely moves the needle is the whole point of this scenario.
-    const testGain = 50 + Math.floor(Math.random() * 200);
-    const abovePoints = basePoints + 200 + Math.floor(Math.random() * 20000);
-    const gem = testGemSelect.value;
-    const bg = testBgSelect.value;
-    const badgeUrl = `https://spelunkers.mossranking.com/rank.png?game=2&bg=${bg}&rank=${gem}&spelunker=13`;
-    const testCategoryNames = Object.keys(pbs);
-    const testCategory = testCategoryNames.length
-      ? testCategoryNames[Math.floor(Math.random() * testCategoryNames.length)]
-      : null;
-    const testPb = testCategory ? pbs[testCategory] : null;
-    showMossRankCard(
-      baseRank, baseRank, basePoints, basePoints + testGain, badgeUrl, null, abovePoints,
-      testCategory, testPb && testPb.time ? testPb.time : null
-    );
   }
 
   // "if the level is currently olmec dont do any wiggle animations on
@@ -8217,40 +7701,8 @@
           if (msg.rank != null) {
             syncedRank = msg.rank;
             localStorage.setItem(SYNCED_RANK_KEY, syncedRank);
-            // Same reasoning as unsyncedMossPointsDelta's own reset below -
-            // the server's own number is authoritative now, so any
-            // estimated rank movement this session (from "justPassed"
-            // crossings) is no longer needed.
-            unsyncedMossRankDelta = 0;
           }
           if (msg.rankBadgeUrl) {
-            // Compared BEFORE syncedRankBadge is overwritten below - the
-            // badge (area AND per-area gem tier - Emerald/Sapphire/Ruby/
-            // Diamond/...) only ever changes once a real resync picks it
-            // up (no instant local estimate is possible - see the Moss
-            // Points section's own comment on why this one can't follow
-            // the same pattern as the point-gain/passed-player checks), so
-            // "it changed since last sync" is the only signal available
-            // for this animation. Compared as full URLs (not just the
-            // gem) so an area-only change (same gem, different bg) still
-            // counts - moss_milestone.html's own classifyBadgeChange is
-            // what tells those two cases apart for the banner text.
-            // Skipped on the very first sync ever (previousBadge null) -
-            // that's just finding out your existing badge, not reaching a
-            // new one.
-            const previousBadge = syncedRankBadge;
-            if (previousBadge && msg.rankBadgeUrl !== previousBadge) {
-              // Rank/points themselves aren't changing here - just the
-              // badge - so from/to are the same current estimate on both
-              // sides; moss_milestone.html treats a badge-only change (no
-              // rank/points movement) as a shake/burst instead of a roll.
-              const currentRank = syncedRank != null ? Number(syncedRank) + unsyncedMossRankDelta : null;
-              const currentPoints =
-                syncedTotalPoints != null ? Number(syncedTotalPoints) + unsyncedMossPointsDelta : null;
-              showMossRankCard(
-                currentRank, currentRank, currentPoints, currentPoints, msg.rankBadgeUrl, previousBadge
-              );
-            }
             syncedRankBadge = msg.rankBadgeUrl;
             localStorage.setItem(SYNCED_RANK_BADGE_KEY, syncedRankBadge);
           }
@@ -8264,10 +7716,6 @@
           if (msg.totalPoints != null) {
             syncedTotalPoints = msg.totalPoints;
             localStorage.setItem(SYNCED_TOTAL_POINTS_KEY, syncedTotalPoints);
-            // The server's own number is now authoritative - any
-            // estimated gain this session was standing in for exactly
-            // this (see unsyncedMossPointsDelta's own comment).
-            unsyncedMossPointsDelta = 0;
           }
           // aboveName/abovePoints come through as null (not just absent)
           // once the user reaches rank 1 on Moss Total - that's a real
@@ -8306,7 +7754,6 @@
             syncStatus.textContent = bits.length ? bits.join(", ") + "." : "Already up to date.";
           }
           loadKnownSplitsIfOwner();
-          sendProfileCardToServer();
         } else if (!msg.ok && !quiet && !stale) {
           syncStatus.textContent = "Sync failed: " + (msg.error || "unknown error");
         }
@@ -8321,46 +7768,6 @@
           // or not the player has clicked "Save PB & Splits" for it at
           // all yet.
           liveRankProjections.set(msg.category, { time: msg.time, rank: msg.rank, rating: msg.rating });
-          // Resolves (and consumes) the matching context maybeRecordSessionPb
-          // snapshotted for this exact completion - see
-          // pendingMossDeltaContext's own comment for why it has to be
-          // captured there rather than read fresh here.
-          const deltaCtx = pendingMossDeltaContext.get(msg.category);
-          if (deltaCtx && deltaCtx.time === msg.time) {
-            pendingMossDeltaContext.delete(msg.category);
-            const newRatingPct = parseRatingPct(msg.rating);
-            const delta = estimateMossPointDelta(
-              deltaCtx.oldRatingPct, newRatingPct, deltaCtx.group, deltaCtx.hadPriorPb
-            );
-            if (delta > 0 && syncedTotalPoints != null) {
-              const previousEstimatedTotal = Number(syncedTotalPoints) + unsyncedMossPointsDelta;
-              unsyncedMossPointsDelta += delta;
-              const newEstimatedTotal = Number(syncedTotalPoints) + unsyncedMossPointsDelta;
-              // "Passed <player>" only fires on the crossing itself (was
-              // below them, now at/above) - not on every further PB once
-              // you're already ahead of them, which would just be noise.
-              // A crossing also means the rank card's ordinal number moves
-              // up by one (swapping places with whoever was above).
-              const abovePoints = syncedAbovePoints != null ? Number(syncedAbovePoints) : null;
-              const justPassed =
-                abovePoints != null && previousEstimatedTotal < abovePoints && newEstimatedTotal >= abovePoints;
-              const previousEstimatedRank = syncedRank != null ? Number(syncedRank) + unsyncedMossRankDelta : null;
-              if (justPassed) unsyncedMossRankDelta -= 1;
-              const newEstimatedRank = syncedRank != null ? Number(syncedRank) + unsyncedMossRankDelta : null;
-              showMossRankCard(previousEstimatedRank, newEstimatedRank, previousEstimatedTotal, newEstimatedTotal, null, null, abovePoints, msg.category, deltaCtx.time);
-            } else if (syncedTotalPoints != null) {
-              // This completion didn't move Moss Ranking at all (rating
-              // too low to count, or a sub-ranking delta that rounded down
-              // to 0) - rather than showing nothing, moss_milestone.html's
-              // own "nothing changed" fallback tells the player how many
-              // points separate them from whichever of their next overall
-              // rank or next badge tier is closer.
-              const currentTotal = Number(syncedTotalPoints) + unsyncedMossPointsDelta;
-              const currentRank = syncedRank != null ? Number(syncedRank) + unsyncedMossRankDelta : null;
-              const abovePoints = syncedAbovePoints != null ? Number(syncedAbovePoints) : null;
-              showMossRankCard(currentRank, currentRank, currentTotal, currentTotal, null, null, abovePoints, msg.category, deltaCtx.time);
-            }
-          }
         }
         // Only merges into the SAVED pb entry when it's still exactly
         // the one this was asked about (same category, same unsynced
@@ -8389,12 +7796,10 @@
           if (msg.rank != null) {
             syncedRank = msg.rank;
             localStorage.setItem(SYNCED_RANK_KEY, syncedRank);
-            unsyncedMossRankDelta = 0;
           }
           if (msg.totalPoints != null) {
             syncedTotalPoints = msg.totalPoints;
             localStorage.setItem(SYNCED_TOTAL_POINTS_KEY, syncedTotalPoints);
-            unsyncedMossPointsDelta = 0;
           }
           if (msg.aboveName != null) {
             syncedAboveName = msg.aboveName;
@@ -8405,7 +7810,6 @@
             localStorage.setItem(SYNCED_ABOVE_POINTS_KEY, syncedAbovePoints);
           }
           updateMossProfileStats();
-          sendProfileCardToServer();
         }
         return;
       } else if (msg.type === "WorldRecordsRefreshed") {
@@ -8428,21 +7832,28 @@
             localStorage.setItem(WR_SPLITS_STORAGE_KEY, JSON.stringify(wrSplits));
           }
           const changes = msg.changes || [];
-          // A new/changed WR invalidates any exact splits override saved
-          // for that category - those were typed in for whichever run was
-          // the WR before, not necessarily this new one - so clear them
-          // back to blank/estimated (and editable again, see
-          // renderWorldRecordsGlance) rather than silently keeping stale
-          // numbers attached to a different WR.
+          // A new/changed WR invalidates any exact splits override AND any
+          // level breakdown saved for that category - both were recorded
+          // for whichever run was the WR before, not necessarily this new
+          // one - clear both back to blank/estimated (and editable again,
+          // see renderWorldRecordsGlance) rather than silently keeping
+          // stale numbers attached to a different WR.
           let overridesCleared = false;
           for (const change of changes) {
             if (wrSplits[change.category]) {
               delete wrSplits[change.category];
               overridesCleared = true;
             }
+            if (wrLevelBreakdown[change.category]) {
+              delete wrLevelBreakdown[change.category];
+              overridesCleared = true;
+            }
             wrRecentChanges[change.category] = Date.now();
           }
-          if (overridesCleared) saveWrSplits(wrSplits);
+          if (overridesCleared) {
+            localStorage.setItem(WR_LEVEL_BREAKDOWN_STORAGE_KEY, JSON.stringify(wrLevelBreakdown));
+            saveWrSplits(wrSplits, wrLevelBreakdown);
+          }
           if (changes.length > 0) saveWrRecentChanges(wrRecentChanges);
           if (!worldRecordsBody.classList.contains("hidden")) renderWorldRecordsGlance();
           if (changes.length === 0) {
@@ -8480,10 +7891,6 @@
         } else {
           worldRecordsRefreshStatus.textContent = "Load failed: " + (msg.error || "unknown error");
         }
-        return;
-      } else if (msg.type === "MossMilestoneQueueState") {
-        mossMilestoneQueueState = msg.data || { playing: null, queued: [] };
-        renderMossMilestoneQueuePanel();
         return;
       } else if (msg.type === "UpdateCheckResult") {
         if (msg.currentVersion) versionBadge.textContent = `v${msg.currentVersion}`;

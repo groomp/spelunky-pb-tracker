@@ -5,7 +5,7 @@ a = Analysis(
     ['server.py'],
     pathex=[],
     binaries=[],
-    datas=[('index.html', '.'), ('reference_splits.json', '.'), ('world_records.json', '.'), ('default_wr_splits.json', '.'), ('default_wr_level_breakdown.json', '.'), ('preview_bg.webp', '.'), ('frog.ico', '.'), ('combo_tally.html', '.'), ('combo_teleporter.png', '.'), ('combo_compass.png', '.'), ('combo_jetpack.png', '.'), ('combo_mattock.png', '.'), ('moss_milestone.html', '.'), ('brb_screen.html', '.'), ('sounds', 'sounds')],
+    datas=[('index.html', '.'), ('reference_splits.json', '.'), ('world_records.json', '.'), ('default_wr_splits.json', '.'), ('default_wr_level_breakdown.json', '.'), ('preview_bg.webp', '.'), ('frog.ico', '.'), ('combo_tally.html', '.'), ('combo_teleporter.png', '.'), ('combo_compass.png', '.'), ('combo_jetpack.png', '.'), ('combo_mattock.png', '.')],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},
