@@ -2141,6 +2141,10 @@
     margin-top: -2px;
   }
 
+  .worm-entry-hint {
+    margin-top: -2px;
+  }
+
   .new-badge {
     background: var(--mr-orange);
     color: #fff;
@@ -2392,6 +2396,8 @@
       <div class="obs-preview-controls">
         <div class="obs-preview-controls-column">
           <label><input type="checkbox" id="obsLivesplitAnimationsCheck"> Enable Animations?</label>
+          <label><input type="checkbox" id="includeWormEntryCheck"> Worm Entry IL?</label>
+          <span class="inline-hint worm-entry-hint">Adds Worm Entry IL to all Max runs. Remember to manually add your split times. WRs are already updated.</span>
           <div class="dynamic-splits-row">
             <label><input type="checkbox" id="obsDynamicSplitsCheck"> Dynamic Splits?</label>
           </div>
@@ -3660,6 +3666,26 @@
       return null;
     }
 
+    // Worm Entry (see includeWormEntryCheck) - the level reached right
+    // before the Worm hole itself, i.e. whichever slot sits immediately
+    // before the one carrying flagKey in the same area (Worm is always
+    // found via a hole in a normal level, never the very first level of
+    // Jungle or Ice Caves, so there's always a previous slot to read).
+    function findIlLevelBefore(areaIndices, flagKey) {
+      for (const idx of areaIndices) {
+        const area = areas[idx];
+        if (!area || !Array.isArray(area.levels)) continue;
+        for (let i = 0; i < area.levels.length; i++) {
+          const lv = area.levels[i];
+          if (lv && lv[flagKey] && lv.completed !== false) {
+            const prev = i > 0 ? area.levels[i - 1] : null;
+            return prev && prev.completed !== false ? prev : null;
+          }
+        }
+      }
+      return null;
+    }
+
     const templeOlmecArea = areas[3];
     let olmec = templeOlmecArea && Array.isArray(templeOlmecArea.levels) ? templeOlmecArea.levels[3] : null;
     if (olmec && olmec.completed === false) olmec = null;
@@ -3704,6 +3730,9 @@
 
     const worm = findIlLevel([1, 2], "is_worm");
     if (worm) splits["Worm"] = durationToTime(worm.time);
+
+    const wormEntry = findIlLevelBefore([1, 2], "is_worm");
+    if (wormEntry) splits["Worm Entry"] = durationToTime(wormEntry.time);
 
     const mothership = findIlLevel([2], "is_mothership");
     if (mothership) splits["Mothership"] = durationToTime(mothership.time);
@@ -3850,6 +3879,11 @@
   function splitKeysFor(category) {
     const isMax = isMaxCategory(category);
     const keys = ["Mines"];
+    // Worm Entry (see includeWormEntryCheck - opt-in, default off) is the
+    // level reached right before the Worm hole itself, so it always sits
+    // immediately before "Worm" in the list below, whichever side of
+    // Jungle that ends up being.
+    const wantsWormEntry = isMax && includeWormEntryCheck.checked;
     // Worm defaults to right after Jungle - that covers the Ice Caves
     // route (its actual position) AND whenever the route isn't known yet
     // (not a live Max run, too early in one, or a Max Hell category -
@@ -3858,9 +3892,15 @@
     // was. Only a POSITIVELY confirmed Jungle worm (maxWormVariant
     // "jungle" - see where it's resolved in ws.onmessage's "Category"
     // branch) moves it earlier, to before Jungle instead.
-    if (isMax && maxWormVariant === "jungle") keys.push("Worm");
+    if (isMax && maxWormVariant === "jungle") {
+      if (wantsWormEntry) keys.push("Worm Entry");
+      keys.push("Worm");
+    }
     keys.push("Jungle");
-    if (isMax && maxWormVariant !== "jungle") keys.push("Worm");
+    if (isMax && maxWormVariant !== "jungle") {
+      if (wantsWormEntry) keys.push("Worm Entry");
+      keys.push("Worm");
+    }
     // Mothership is always reached from within Ice Caves, right before
     // that area actually finishes - unlike Worm, that part doesn't depend
     // on the route at all.
@@ -3892,7 +3932,7 @@
   // cumulative run time like Mines/Jungle/Ice Caves/Temple (4-3)/Hell
   // (5-3) - "IL" (speedrunning shorthand for Individual Level) next to the
   // name makes that distinction visible wherever a split's label is shown.
-  const IL_SPLIT_KEYS = new Set(["Olmec", "Worm", "Mothership", "Yama", "City of Gold"]);
+  const IL_SPLIT_KEYS = new Set(["Olmec", "Worm", "Worm Entry", "Mothership", "Yama", "City of Gold"]);
   function splitLabel(key, shortened) {
     // "Temple (4-3)" only shortens to "Temple" once that row actually has
     // a PB delta sitting beside it (see renderSplitRows) - that's the
@@ -3998,6 +4038,9 @@
   const mainSpeedOnlyCheck = document.getElementById("mainSpeedOnlyCheck");
   const MAIN_SPEED_ONLY_KEY = "pbTracker.mainSpeedOnly";
   mainSpeedOnlyCheck.checked = localStorage.getItem(MAIN_SPEED_ONLY_KEY) === "1";
+  const includeWormEntryCheck = document.getElementById("includeWormEntryCheck");
+  const INCLUDE_WORM_ENTRY_KEY = "pbTracker.includeWormEntry";
+  includeWormEntryCheck.checked = localStorage.getItem(INCLUDE_WORM_ENTRY_KEY) === "1";
   const togglePbGlanceBtn = document.getElementById("togglePbGlanceBtn");
   const toggleWorldRecordsBtn = document.getElementById("toggleWorldRecordsBtn");
   const refreshWorldRecordsBtn = document.getElementById("refreshWorldRecordsBtn");
@@ -5949,6 +5992,13 @@
   mainSpeedOnlyCheck.addEventListener("change", () => {
     localStorage.setItem(MAIN_SPEED_ONLY_KEY, mainSpeedOnlyCheck.checked ? "1" : "0");
     renderPBGlance();
+  });
+
+  includeWormEntryCheck.addEventListener("change", () => {
+    localStorage.setItem(INCLUDE_WORM_ENTRY_KEY, includeWormEntryCheck.checked ? "1" : "0");
+    renderPBGlance();
+    renderWorldRecordsGlance();
+    renderDisplay();
   });
 
   wrMainSpeedOnlyCheck.addEventListener("change", () => {

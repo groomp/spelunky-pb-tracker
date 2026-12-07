@@ -59,6 +59,7 @@
     "Jungle": "0:50",
     "Ice Caves": "1:21",
     "Temple (4-3)": "1:35",
+    "Worm Entry": "12.7s",
     "Worm": "7s",
     "Mothership": "7s",
     "Olmec": "18s"
@@ -70,6 +71,7 @@
     "Temple (4-3)": "2:38",
     "Hell Entry": "3:03",
     "Hell (5-3)": "3:32",
+    "Worm Entry": "24.3s",
     "Worm": "14s",
     "Mothership": "7s",
     "Olmec": "24s",
@@ -80,6 +82,7 @@
     "Jungle": "1:25",
     "Ice Caves": "2:21",
     "Temple (4-3)": "2:47",
+    "Worm Entry": "15.2s",
     "Worm": "21s",
     "Mothership": "15s",
     "Olmec": "23s"
@@ -130,6 +133,7 @@
     "Jungle": "1:14",
     "Ice Caves": "1:54",
     "Temple (4-3)": "2:16",
+    "Worm Entry": "14.3s",
     "Worm": "19s",
     "Mothership": "10s",
     "Olmec": "27s"
@@ -141,6 +145,7 @@
     "Temple (4-3)": "2:58",
     "Hell Entry": "3:19",
     "Hell (5-3)": "3:44",
+    "Worm Entry": "12.0s",
     "Worm": "22s",
     "Mothership": "16s",
     "Olmec": "21s",
