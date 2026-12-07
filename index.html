@@ -2141,6 +2141,8 @@
     margin-top: -2px;
   }
 
+  /* Same reasoning as dynamic-splits-hint above - pulled right under its
+     own checkbox (Worm Entry IL?), not the column's shared 4px gap. */
   .worm-entry-hint {
     margin-top: -2px;
   }
@@ -2396,7 +2398,7 @@
       <div class="obs-preview-controls">
         <div class="obs-preview-controls-column">
           <label><input type="checkbox" id="obsLivesplitAnimationsCheck"> Enable Animations?</label>
-          <label><input type="checkbox" id="includeWormEntryCheck"> Worm Entry IL?</label>
+          <label><input type="checkbox" id="includeWormEntryCheck"> Worm Entry IL?</label><span class="new-badge">New</span>
           <span class="inline-hint worm-entry-hint">Adds Worm Entry IL to all Max runs. Remember to manually add your split times. WRs are already updated.</span>
           <div class="dynamic-splits-row">
             <label><input type="checkbox" id="obsDynamicSplitsCheck"> Dynamic Splits?</label>
