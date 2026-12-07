@@ -2792,6 +2792,12 @@
   // Overrides showPbSplits/showWrSplits (see the single-column branch in
   // renderDisplay's own splits section) - a newer opt-in, defaults off.
   const showDynamicSplits = urlParams.get("dynamicsplits") === "1";
+  // Worm Entry IL (see includeWormEntryCheck/splitKeysFor) is opt-in via a
+  // standalone checkbox, not an obsXCheck - but the actual OBS Browser
+  // Source is a separate browser instance from the dashboard, so it can't
+  // see that checkbox's own localStorage. Baked into the copied link (see
+  // refreshLinks) so the overlay itself still picks up the setting.
+  const showWormEntry = urlParams.get("wormentry") === "1";
   // category/pb/rank/rating/date all default on, same reasoning as splits -
   // a link copied before these toggles existed should keep showing
   // everything it always did.
@@ -3887,7 +3893,7 @@
     // level reached right before the Worm hole itself, so it always sits
     // immediately before "Worm" in the list below, whichever side of
     // Jungle that ends up being.
-    const wantsWormEntry = isMax && includeWormEntryCheck.checked;
+    const wantsWormEntry = isMax && (includeWormEntryCheck.checked || showWormEntry);
     // Worm defaults to right after Jungle - that covers the Ice Caves
     // route (its actual position) AND whenever the route isn't known yet
     // (not a live Max run, too early in one, or a Max Hell category -
@@ -4202,6 +4208,7 @@
       `${location.origin}/?transparent&splits=${obsSplitsCheck.checked ? 1 : 0}` +
       `&wrsplits=${obsWrSplitsCheck.checked ? 1 : 0}` +
       `&dynamicsplits=${obsDynamicSplitsCheck.checked ? 1 : 0}` +
+      `&wormentry=${includeWormEntryCheck.checked ? 1 : 0}` +
       `&currentsplits=${obsCurrentSplitsCheck.checked ? 1 : 0}` +
       `&category=${obsCategoryCheck.checked ? 1 : 0}` +
       `&pb=${obsPbCheck.checked ? 1 : 0}` +
@@ -6000,6 +6007,7 @@
 
   includeWormEntryCheck.addEventListener("change", () => {
     localStorage.setItem(INCLUDE_WORM_ENTRY_KEY, includeWormEntryCheck.checked ? "1" : "0");
+    refreshLinks();
     renderPBGlance();
     renderWorldRecordsGlance();
     renderDisplay();
