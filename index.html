@@ -3106,6 +3106,11 @@
   // straight off the Session feed instead, same raw per-poll fact either
   // way, just not wiped by a reset that's about stale run data, not this.
   let lastKnownIsOlmec = false;
+  // Same mirror-not-sticky pattern as lastKnownIsOlmec above, off
+  // currentRunState.isWorm - see findIlLevelBefore's own fallback for why
+  // this earlier signal is needed (the Worm's own level record doesn't
+  // exist in areas[] until the Worm level itself finishes).
+  let lastKnownIsWorm = false;
   // { category, time } once the current run has crossed its finish line,
   // frozen at that instant - see nextCompletedRunSnapshot for why this
   // can't just be read live off currentRunState.time on every render.
@@ -3741,7 +3746,29 @@
     const worm = findIlLevel([1, 2], "is_worm");
     if (worm) splits["Worm"] = durationToTime(worm.time);
 
-    const wormEntry = findIlLevelBefore([1, 2], "is_worm");
+    // The Worm's own level record (carrying is_worm) only exists in
+    // areas[] once that level itself finishes (see game_reader.py's
+    // RunTracker.update - a level is recorded when the NEXT one starts),
+    // so findIlLevelBefore can't find "the one before it" until you've
+    // already finished the Worm too - a full level late. While
+    // lastKnownIsWorm is live-true (see game_reader.py's own isWorm) and
+    // that lookup hasn't resolved yet, the Entry level is simply whatever
+    // was most recently completed in the Worm's own area (maxWormVariant
+    // already knows which one well before this point) - nothing else
+    // could have been recorded there since, with the Worm still ahead.
+    let wormEntry = findIlLevelBefore([1, 2], "is_worm");
+    if (!wormEntry && lastKnownIsWorm && maxWormVariant) {
+      const wormArea = areas[maxWormVariant === "jungle" ? 1 : 2];
+      if (wormArea && Array.isArray(wormArea.levels)) {
+        for (let i = wormArea.levels.length - 1; i >= 0; i--) {
+          const lv = wormArea.levels[i];
+          if (lv && !lv.skipped && lv.completed !== false) {
+            wormEntry = lv;
+            break;
+          }
+        }
+      }
+    }
     if (wormEntry) splits["Worm Entry"] = durationToTime(wormEntry.time);
 
     const mothership = findIlLevel([2], "is_mothership");
@@ -7691,6 +7718,7 @@
         if (currentCategory !== "Death%") {
           currentRunState = msg.data && msg.data.data ? msg.data.data.run_state : null;
           lastKnownIsOlmec = !!(currentRunState && currentRunState.isOlmec);
+          lastKnownIsWorm = !!(currentRunState && currentRunState.isWorm);
         }
         // A fresh attempt's run_state starts with every area null (same
         // signal nextCompletedRunSnapshot uses) - reset so a stale
@@ -8012,6 +8040,7 @@
       currentCategory = null;
       currentRunState = null;
       lastKnownIsOlmec = false;
+      lastKnownIsWorm = false;
       maxWormVariant = null;
       bigMoneyDetected = false;
       lastRealCategory = null;

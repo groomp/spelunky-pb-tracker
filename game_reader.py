@@ -678,6 +678,14 @@ class SessionTracker:
         run_state = self.run.to_run_state(gs.total_time_ms, gs.total_money)
         run_state["isCityOfGold"] = gs.is_city_of_gold
         run_state["isOlmec"] = gs.level == OLMEC_LEVEL
+        # Plain live fact, same as isCityOfGold/isOlmec above - true the
+        # instant the player is actually inside the Worm's own bonus level,
+        # well before that level's own completed entry exists in areas[]
+        # (only recorded once the NEXT level starts - see RunTracker.update/
+        # _record_level). index.html's Worm Entry IL derivation needs this
+        # earlier signal so it doesn't have to wait for the Worm itself to
+        # finish before it can show the level reached right before it.
+        run_state["isWorm"] = gs.is_worm
         return run_state
 
 
