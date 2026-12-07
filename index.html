@@ -972,8 +972,21 @@
     font-size: 0.88em;
   }
 
-  .glance-row .glance-cat {
+  /* Wraps .glance-cat + its "New" badge together so the badge sits right
+     next to the category name itself, not pushed out to the row's far
+     edge next to the pencil - .glance-cat alone used to carry flex:1,
+     which left empty space INSIDE its own box after a short name, with
+     the badge (a separate sibling appended right after it) stranded past
+     that gap, next to .glance-edit-btn instead. */
+  .glance-row .glance-cat-wrap {
     flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .glance-row .glance-cat {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -3923,12 +3936,12 @@
     const wantsWormEntry = isMax && (includeWormEntryCheck.checked || showWormEntry);
     // Worm defaults to right after Jungle - that covers the Ice Caves
     // route (its actual position) AND whenever the route isn't known yet
-    // (not a live Max run, too early in one, or a Max Hell category -
-    // maxWormVariant is never resolved for those), which is a much better
-    // guess than the old third fallback position way down near Olmec ever
-    // was. Only a POSITIVELY confirmed Jungle worm (maxWormVariant
-    // "jungle" - see where it's resolved in ws.onmessage's "Category"
-    // branch) moves it earlier, to before Jungle instead.
+    // (not a live Max run, or too early in one - Mines not done yet),
+    // which is a much better guess than the old third fallback position
+    // way down near Olmec ever was. Only a POSITIVELY confirmed Jungle
+    // worm (maxWormVariant "jungle" - see where it's resolved in
+    // ws.onmessage's "Category" branch, now resolved for Hell/Chain Hell
+    // Max categories too) moves it earlier, to before Jungle instead.
     if (isMax && maxWormVariant === "jungle") {
       if (wantsWormEntry) keys.push("Worm Entry");
       keys.push("Worm");
@@ -7253,6 +7266,14 @@
         newBadge.textContent = "New";
       }
 
+      // Wraps the name + badge together (see .glance-cat-wrap) so the
+      // badge sits right next to the category name, not stranded next to
+      // the pencil at the row's far edge.
+      const catWrap = document.createElement("span");
+      catWrap.className = "glance-cat-wrap";
+      catWrap.appendChild(catSpan);
+      if (newBadge) catWrap.appendChild(newBadge);
+
       const editBtn = document.createElement("button");
       editBtn.className = "glance-edit-btn";
       editBtn.textContent = "✎"; // pencil
@@ -7281,8 +7302,7 @@
       if (pbs[name].rating != null) rankBits.push(pbs[name].rating);
       rankSpan.textContent = rankBits.join(" ");
 
-      row.appendChild(catSpan);
-      if (newBadge) row.appendChild(newBadge);
+      row.appendChild(catWrap);
       row.appendChild(editBtn);
       row.appendChild(timeInput);
       const video = buildVideoLinkBtn(pbs[name].video, name);
@@ -7566,6 +7586,14 @@
         newBadge.textContent = "New";
       }
 
+      // Wraps the name + badge together (see .glance-cat-wrap) so the
+      // badge sits right next to the category name, not stranded next to
+      // the pencil/eye button at the row's far edge.
+      const catWrap = document.createElement("span");
+      catWrap.className = "glance-cat-wrap";
+      catWrap.appendChild(catSpan);
+      if (newBadge) catWrap.appendChild(newBadge);
+
       // Once a category has an exact splits override (see paces.txt's
       // worth of real WR splits, saved via the editor below), it's locked
       // - those are a confirmed fact, not an estimate to keep tweaking.
@@ -7601,8 +7629,7 @@
       rankSpan.className = "glance-rank";
       rankSpan.textContent = WORLD_RECORDS[name].player || "";
 
-      row.appendChild(catSpan);
-      if (newBadge) row.appendChild(newBadge);
+      row.appendChild(catWrap);
       row.appendChild(editBtn);
       row.appendChild(timeInput);
       const video = buildVideoLinkBtn(WORLD_RECORDS[name].video, name);
@@ -7679,7 +7706,15 @@
             }
           }
           lastRealCategory = currentCategory;
-          const isMaxNow = isMaxCategory(currentCategory) && !isHellCategory(currentCategory);
+          // Hell categories still route through Jungle/Ice Caves exactly
+          // like their non-hell counterparts (Worm fight included) before
+          // ever reaching Hell - excluding them here (as this used to)
+          // left maxWormVariant permanently null for any Max Hell/Chain
+          // Hell run, silently breaking the live Worm Entry fallback below
+          // (findIlLevelBefore's own early-detection branch - see there)
+          // for every one of those runs. Confirmed live: a "Max Chain
+          // Hell%" run never got Worm Entry at all because of this.
+          const isMaxNow = isMaxCategory(currentCategory);
           if (!isMaxNow) {
             maxWormVariant = null;
           } else if (maxWormVariant == null) {

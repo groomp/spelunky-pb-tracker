@@ -820,6 +820,14 @@ async def handle_client_message(websocket, message):
             await websocket.send(json.dumps({
                 "type": "PbRankProjected", "ok": True, "category": category,
                 "time": time_str, "rank": rank, "rating": rating,
+                # Full-precision rating_pct, not just the 2-decimal display
+                # string above - index.html's Moss Points delta estimate
+                # (estimateMossPointDelta) scales this by up to 100,000, so
+                # rounding to 2 decimals before it ever got there was
+                # quietly introducing a few points of drift into every
+                # estimated gain for no reason - this was computed in full
+                # precision right above anyway.
+                "ratingPct": rating_pct,
             }))
         except Exception as e:
             print(f"  -> projection failed: {e}")
