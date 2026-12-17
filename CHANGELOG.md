@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-17 - v1.6.1
+
+- New No Teleporter Any% WR, updated new splits
+- Combined the Refresh and Load WR Splits Buttons
+- ***dont forget to click this button to update all splits***
+
 ## 2026-12-06 - v1.6.0
 
 - Updated the WR splits to include new Any%, and brand new Worm Entry IL. Remember to refresh and load splits!

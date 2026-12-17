@@ -2644,17 +2644,9 @@
     <p class="how-to-note">View the current world records and splits!</p>
     <div class="link-row">
       <button id="toggleWorldRecordsBtn" class="copy-btn">Show World Records</button>
-      <button id="refreshWorldRecordsBtn" class="copy-btn icon-btn" title="Refresh World Records" aria-label="Refresh World Records">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <polyline points="23 4 23 10 17 10"></polyline>
-          <polyline points="1 20 1 14 7 14"></polyline>
-          <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
-        </svg>
-      </button>
-      <span class="inline-hint">Hit refresh to reload all WRs</span>
     </div>
     <div class="link-row link-row-spaced">
-      <button id="loadOfficialWrSplitsBtn" class="copy-btn danger-btn">Load WR Splits</button>
+      <button id="loadOfficialWrSplitsBtn" class="copy-btn danger-btn">Refresh and Load WR Splits</button>
     </div>
     <div id="worldRecordsRefreshStatus" class="status-line"></div>
     <div id="worldRecordsBody" class="hidden">
@@ -4093,7 +4085,6 @@
   includeWormEntryCheck.checked = localStorage.getItem(INCLUDE_WORM_ENTRY_KEY) === "1";
   const togglePbGlanceBtn = document.getElementById("togglePbGlanceBtn");
   const toggleWorldRecordsBtn = document.getElementById("toggleWorldRecordsBtn");
-  const refreshWorldRecordsBtn = document.getElementById("refreshWorldRecordsBtn");
   const loadOfficialWrSplitsBtn = document.getElementById("loadOfficialWrSplitsBtn");
   const worldRecordsRefreshStatus = document.getElementById("worldRecordsRefreshStatus");
   const worldRecordsBody = document.getElementById("worldRecordsBody");
@@ -6002,35 +5993,36 @@
     if (body) btn.addEventListener("click", () => body.classList.toggle("hidden"));
   });
 
-  // Re-scrapes mossranking.com/spelunky-hd/cats for every category's
-  // current WR holder + time (see RefreshWorldRecords in server.py) and
-  // adopts the result live - the response lands in ws.onmessage's
-  // "WorldRecordsRefreshed" branch, which also reports what changed.
-  refreshWorldRecordsBtn.addEventListener("click", () => {
+  // Combined "Refresh and Load WR Splits" button (request: "first it
+  // refreshes to pull any new wrs. then it loads the splits. HOWEVER, if
+  // it detects a new WR, it should NOT load the splits of that specific
+  // wr instead make them blank"). Step 1 re-scrapes mossranking.com/
+  // spelunky-hd/cats for every category's current WR holder + time (see
+  // RefreshWorldRecords in server.py); the response lands in
+  // ws.onmessage's "WorldRecordsRefreshed" branch same as always, which
+  // ALSO clears wrSplits/wrLevelBreakdown for any category whose WR just
+  // changed. pendingWrSplitsLoadAfterRefresh is what tells that branch to
+  // chase step 1 with step 2 - without it, a "WorldRecordsRefreshed"
+  // broadcast that lands here from some OTHER reason (another connected
+  // client clicking this same button, or the self-update flow's own
+  // server-side refresh_world_records() call) would otherwise also
+  // trigger an unwanted full splits wipe on this client.
+  let pendingWrSplitsLoadAfterRefresh = false;
+  // Categories whose WR just changed in the refresh that's about to chain
+  // into a load - populated right before sending "LoadDefaultWrSplits",
+  // consumed (and cleared) by the "WrSplitsLoaded" handler below, which
+  // strips them back out of the incoming defaults instead of adopting
+  // official splits that are now stale for that exact WR.
+  let wrSplitsLoadExcludeCategories = null;
+  loadOfficialWrSplitsBtn.addEventListener("click", () => {
     if (!ws || ws.readyState !== WebSocket.OPEN) {
       worldRecordsRefreshStatus.textContent = "Not connected - can't refresh right now.";
       return;
     }
-    refreshWorldRecordsBtn.disabled = true;
+    loadOfficialWrSplitsBtn.disabled = true;
+    pendingWrSplitsLoadAfterRefresh = true;
     worldRecordsRefreshStatus.textContent = "Refreshing World Records from MossRanking...";
     ws.send(JSON.stringify({ type: "RefreshWorldRecords" }));
-  });
-
-  // Destructive, unlike Refresh above (which only ever fills in gaps and
-  // never overwrites a value you already have, local or synced) - this
-  // wipes every WR split on this machine, hand-typed/estimated ones
-  // included, and replaces the whole set with whatever's bundled in THIS
-  // version's own default_wr_splits.json. For when Refresh alone isn't
-  // enough to get someone off a stale/wrong set they picked up on an old
-  // version - see server.py's "LoadDefaultWrSplits" handler.
-  loadOfficialWrSplitsBtn.addEventListener("click", () => {
-    if (!ws || ws.readyState !== WebSocket.OPEN) {
-      worldRecordsRefreshStatus.textContent = "Not connected - can't load right now.";
-      return;
-    }
-    loadOfficialWrSplitsBtn.disabled = true;
-    worldRecordsRefreshStatus.textContent = "Loading official WR splits...";
-    ws.send(JSON.stringify({ type: "LoadDefaultWrSplits" }));
   });
 
   updateApplyBtn.addEventListener("click", () => {
@@ -7944,7 +7936,14 @@
         }
         return;
       } else if (msg.type === "WorldRecordsRefreshed") {
-        refreshWorldRecordsBtn.disabled = false;
+        // Only ours to chain off of if WE set this flag before sending
+        // the refresh (see the combined button's click handler) - a
+        // refresh broadcast triggered some other way (another client,
+        // the self-update flow) must never auto-trigger a destructive
+        // splits load on this client.
+        const chainIntoSplitsLoad = pendingWrSplitsLoadAfterRefresh;
+        pendingWrSplitsLoadAfterRefresh = false;
+        if (!chainIntoSplitsLoad) loadOfficialWrSplitsBtn.disabled = false;
         if (msg.ok) {
           WORLD_RECORDS = flattenWorldRecordGroups(msg.groups || {});
           // Backfilled server-side from the bundled defaults (see
@@ -7997,8 +7996,19 @@
             worldRecordsRefreshStatus.textContent =
               `Refreshed - ${changes.length} change${changes.length === 1 ? "" : "s"}: ${bits.join("; ")}${more}`;
           }
+          if (chainIntoSplitsLoad) {
+            // Remember exactly which categories just got a new/changed WR
+            // (already blanked above) so the incoming WrSplitsLoaded
+            // response - a full replace straight from default_wr_splits.json
+            // - can be stopped from resurrecting now-stale official splits
+            // for those specific categories.
+            wrSplitsLoadExcludeCategories = new Set(changes.map((c) => c.category));
+            worldRecordsRefreshStatus.textContent += " Loading official WR splits...";
+            ws.send(JSON.stringify({ type: "LoadDefaultWrSplits" }));
+          }
         } else {
           worldRecordsRefreshStatus.textContent = "Refresh failed: " + (msg.error || "unknown error");
+          if (chainIntoSplitsLoad) loadOfficialWrSplitsBtn.disabled = false;
         }
         return;
       } else if (msg.type === "WrSplitsLoaded") {
@@ -8008,17 +8018,43 @@
           // "LoadDefaultWrSplits" handler already overwrote the file on
           // disk; this just adopts that same result here instead of
           // re-saving it (the server is already the source of truth for
-          // this write).
+          // this write) - EXCEPT for whichever categories the preceding
+          // chained refresh (see "WorldRecordsRefreshed" above) just found
+          // a new/changed WR for. Those were already blanked there, and
+          // the bundled defaults the server just wrote are for the OLD
+          // WR, so re-adopting them here would quietly put stale official
+          // splits back next to a brand new WR time. Stripped back out
+          // and re-saved so the on-disk override file matches what's
+          // actually shown, not what the server's blind full-overwrite
+          // wrote moments ago.
+          const excluded = wrSplitsLoadExcludeCategories;
+          wrSplitsLoadExcludeCategories = null;
           wrSplits = msg.data || {};
-          localStorage.setItem(WR_SPLITS_STORAGE_KEY, JSON.stringify(wrSplits));
-          if (msg.levelBreakdown) {
-            wrLevelBreakdown = msg.levelBreakdown;
-            localStorage.setItem(WR_LEVEL_BREAKDOWN_STORAGE_KEY, JSON.stringify(wrLevelBreakdown));
+          let levelBreakdown = msg.levelBreakdown || {};
+          let reSaveNeeded = false;
+          if (excluded && excluded.size > 0) {
+            for (const category of excluded) {
+              if (wrSplits[category]) {
+                delete wrSplits[category];
+                reSaveNeeded = true;
+              }
+              if (levelBreakdown[category]) {
+                delete levelBreakdown[category];
+                reSaveNeeded = true;
+              }
+            }
           }
+          wrLevelBreakdown = levelBreakdown;
+          localStorage.setItem(WR_SPLITS_STORAGE_KEY, JSON.stringify(wrSplits));
+          localStorage.setItem(WR_LEVEL_BREAKDOWN_STORAGE_KEY, JSON.stringify(wrLevelBreakdown));
+          if (reSaveNeeded) saveWrSplits(wrSplits, wrLevelBreakdown);
           if (!worldRecordsBody.classList.contains("hidden")) renderWorldRecordsGlance();
           const count = Object.keys(wrSplits).length;
+          const skipNote = excluded && excluded.size > 0
+            ? ` (${excluded.size} new-WR categor${excluded.size === 1 ? "y" : "ies"} left blank)`
+            : "";
           worldRecordsRefreshStatus.textContent =
-            `Loaded ${count} official WR split${count === 1 ? "" : "s"} - all previous local splits replaced.`;
+            `Loaded ${count} official WR split${count === 1 ? "" : "s"} - all previous local splits replaced${skipNote}.`;
         } else {
           worldRecordsRefreshStatus.textContent = "Load failed: " + (msg.error || "unknown error");
         }
